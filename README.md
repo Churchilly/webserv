@@ -1,1 +1,18 @@
 # webserv
+
+network in general
+https://www.youtube.com/watch?v=qn4rw_gZ_0Q
+https://www.youtube.com/watch?v=1EUJboWF-tc&t=110s
+https://beej.us/guide/bgnet/html/
+https://www.kwcsangli.in/uploads/Computer_Networking_A_Top-Down_Approach_Ross.pdf
+
+webserv specified
+https://www.rfc-editor.org/rfc/pdfrfc/rfc1945.txt.pdf
+https://www.rfc-editor.org/pdfrfc/rfc2068.txt.pdf
+https://en.wikipedia.org/wiki/List_of_HTTP_status_codes
+
+article about http history
+https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Evolution_of_HTTP
+
+self notes
+dont forget to add error code 418 [https://http.cat/status/418]
