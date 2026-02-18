@@ -9,6 +9,7 @@ https://www.kwcsangli.in/uploads/Computer_Networking_A_Top-Down_Approach_Ross.pd
 webserv specified
 https://www.rfc-editor.org/rfc/pdfrfc/rfc1945.txt.pdf
 https://www.rfc-editor.org/pdfrfc/rfc2068.txt.pdf
+https://datatracker.ietf.org/doc/html/rfc3875
 https://en.wikipedia.org/wiki/List_of_HTTP_status_codes
 
 article about http history
