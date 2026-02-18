@@ -8,7 +8,7 @@ https://www.kwcsangli.in/uploads/Computer_Networking_A_Top-Down_Approach_Ross.pd
 
 webserv specified
 https://www.rfc-editor.org/rfc/pdfrfc/rfc1945.txt.pdf
-https://www.rfc-editor.org/pdfrfc/rfc2068.txt.pdf
+https://datatracker.ietf.org/doc/html/rfc2068
 https://datatracker.ietf.org/doc/html/rfc3875
 https://en.wikipedia.org/wiki/List_of_HTTP_status_codes
 
@@ -17,3 +17,7 @@ https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Evolution_of_HTTP
 
 self notes
 dont forget to add error code 418 [https://http.cat/status/418]
+
+
+signal handling ref:
+https://nginx.org/en/docs/control.html
