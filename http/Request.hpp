@@ -6,7 +6,7 @@
 /*   By: yusudemi <yusudemi@student.42kocaeli.co    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/02/18 16:04:30 by yusudemi          #+#    #+#             */
-/*   Updated: 2026/02/19 00:06:23 by yusudemi         ###   ########.fr       */
+/*   Updated: 2026/02/19 18:28:44 by yusudemi         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,6 +19,11 @@
 	chucked data transfer? (7230-section 4)
 	https://github.com/nginx/nginx/blob/master/src/http/ngx_http_parse.c -> chucked parser starts line 2201
 	
+	parsing strategy:
+	socket -> read raw data
+	lexer -> checks if raw data is meaningful and not too long - if it is go parser - if not go socket
+	parser -> parse the data 
+	validation -> lexer or parser ?
 */
 # include <string>
 # include <map>
