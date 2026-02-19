@@ -14,9 +14,9 @@
 #include <sstream>
 #include <cctype>
 
-namespace HTTP
-{
-	Request::Request(void) : state(PARSE_REQUEST_LINE), chunk_size(0) {}
+using HTTP::Request;
+
+Request::Request(void) : state(PARSE_REQUEST_LINE), chunk_size(0) {}
 	Request::~Request(void) {}
 	
 	// Getters
@@ -33,7 +33,6 @@ namespace HTTP
 		// ...
 	}
 	
-	const std::string& Request::getBody(void) const { return body; }
+const std::string& Request::getBody(void) const { return body; }
 	
-	bool Request::isComplete(void) const { return state == DONE; }
-}
+bool Request::isComplete(void) const { return state == DONE; }
