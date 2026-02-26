@@ -6,7 +6,7 @@
 /*   By: yusudemi <yusudemi@student.42kocaeli.co    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/02/19 16:28:54 by yusudemi          #+#    #+#             */
-/*   Updated: 2026/02/19 16:51:16 by yusudemi         ###   ########.fr       */
+/*   Updated: 2026/02/22 12:22:29 by yusudemi         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -53,6 +53,29 @@ namespace HTTP
 	public:
 		// returns the reason string based on status - o(1)
 		static std::string	getReason(int code);
+	};
+
+	// Thrown by the parser on any HTTP protocol violation.
+	// Carries the status code so the event loop can send the right error response.
+	//
+	// Usage:   throw HTTP::Exception(StatusCodes::BAD_REQUEST, "missing method");
+	// Catch:   catch (const HTTP::Exception& e) { sendError(e.getCode()); }
+	class Exception : public std::exception
+	{
+	private:
+		int			_code;
+		std::string	_message;
+
+		Exception();
+
+	public:
+		explicit Exception(int code)
+			: _code(code), _message(Status::getReason(code)) {}
+
+		~Exception() throw() {}
+
+		int				getCode() const         { return _code; }
+		const char*		what()    const throw() { return _message.c_str(); }
 	};
 }
 
