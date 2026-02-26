@@ -13,12 +13,12 @@
 #ifndef CONFIG_HPP
 # define CONFIG_HPP
 
-class Config
+class ServerConfig
 {
-private:
-	/* data */
-public:
-	Config(/* args */);
-	~Config();
+	private:
+		
+	public:
+		ServerConfig();
+		~ServerConfig();
 };
 #endif
