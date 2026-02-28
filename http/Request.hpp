@@ -6,7 +6,7 @@
 /*   By: yusudemi <yusudemi@student.42kocaeli.co    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/02/18 16:04:30 by yusudemi          #+#    #+#             */
-/*   Updated: 2026/02/19 18:28:44 by yusudemi         ###   ########.fr       */
+/*   Updated: 2026/02/28 03:43:14 by yusudemi         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -24,6 +24,29 @@
 	lexer -> checks if raw data is meaningful and not too long - if it is go parser - if not go socket
 	parser -> parse the data 
 	validation -> lexer or parser ?
+	http parser syntax standart -> https://datatracker.ietf.org/doc/html/rfc7230
+	
+	*supported HTTP methods:
+		- GET:     Retrieve resource (safe, idempotent)
+		- POST:    Submit/create resource (unsafe, non-idempotent)
+		- DELETE:  Remove resource (unsafe, idempotent)
+		- PUT:     Replace/update resource (unsafe, idempotent) - RESTful completeness
+		- HEAD:    Like GET but no body (safe, idempotent) - optimization
+		- OPTIONS: Query allowed methods (safe, idempotent) - CORS support
+		- TRACE:   Echo request back (safe, idempotent) - educational/demonstration
+		           Note: TRACE disabled in production (XST security concern)
+	
+	*request line:
+		-method (must be uppercase & max len 16)
+		-request target have 4 form check rfc7230 section 5.3 for info
+		-> we will use only origin and absolute form
+		- http version HTTP/1.0 & HTTP/1.1
+	*header:
+		-case-insensitive, no spaces, ascii printable except ':'
+		->':' is colon seperator
+		-optional whitespace
+		-> ends with \r\n
+	*body check secton 3.3 (also 4.1 for chunked) 
 */
 # include <string>
 # include <map>
@@ -31,6 +54,17 @@
 
 namespace HTTP
 {
+	namespace Limits
+	{
+		const std::size_t MAX_REQUEST_LINE = 8192;			// 8 KB
+		const std::size_t MAX_HEADER_LINE = 8192;			// 8 KB
+		const std::size_t MAX_HEADERS_TOTAL = 65536;		// 64 KB
+		const std::size_t MAX_BODY_SIZE = 1048576;			// 1 MB
+		const std::size_t MAX_UNPARSED_BUFFER = 65536; 		// 64 KB
+		const std::size_t MAX_METHOD_LENGTH = 16;
+		const std::size_t BUFFER_CLEANUP_THRESHOLD = 4096;	// 4KB
+	}
+
 	class Request
 	{
 	private:
@@ -39,17 +73,18 @@ namespace HTTP
 			PARSE_REQUEST_LINE,
 			PARSE_HEADERS,
 			PARSE_BODY,
+			PARSE_CHUNKED_BODY,
 			DONE
-			// ERROR ? or -> throw ? raise HTTPError?
 		};
 		ParseState	state;
 		std::string	buffer;
+		std::size_t	buffer_offset;
 		std::string	method;
 		std::string	uri;
 		std::string	path;
 		std::string	query;
 		std::string	version;
-		std::map<std::string, std::string> headers; // make this shit hashmap -> unordered thing need to check
+		std::map<std::string, std::string> headers;
 		std::string	body;
 		
 		std::size_t	chunk_size;
@@ -57,11 +92,20 @@ namespace HTTP
 	private:
 		Request(const Request &other);
 		Request	&operator=(const Request &other);
+		// parse funcs ret 1 if need more data 0 -> complete
+		// request line
+		int		parseRequestLine(void);
+		void	validateMethod(void);
+		void	validateVersion(void);
+		void	parseURI(void);
+		// header
+		int	parseHeaders(void);
 		
-		void	parseRequestLine(void);
-		void	parseHeaders(void);
-		void	parseBody(void);
-		void	parseChunkedBody(void);
+		// body
+		int	parseBody(void);
+		int	parseChunkedBody(void);
+		
+
 		
 	public:
 		Request(void);
