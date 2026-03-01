@@ -6,7 +6,7 @@
 /*   By: yusudemi <yusudemi@student.42kocaeli.co    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/02/18 16:04:30 by yusudemi          #+#    #+#             */
-/*   Updated: 2026/02/28 03:43:14 by yusudemi         ###   ########.fr       */
+/*   Updated: 2026/03/02 02:20:09 by yusudemi         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -57,6 +57,9 @@ namespace HTTP
 	namespace Limits
 	{
 		const std::size_t MAX_REQUEST_LINE = 8192;			// 8 KB
+		const std::size_t MAX_HEADER_COUNT = 100;
+		const std::size_t MAX_HEADER_NAME_LENGTH = 256;
+		const std::size_t MAX_HEADER_VALUE_LENGTH = 8192;	// 8 KB
 		const std::size_t MAX_HEADER_LINE = 8192;			// 8 KB
 		const std::size_t MAX_HEADERS_TOTAL = 65536;		// 64 KB
 		const std::size_t MAX_BODY_SIZE = 1048576;			// 1 MB
@@ -78,7 +81,7 @@ namespace HTTP
 		};
 		ParseState	state;
 		std::string	buffer;
-		std::size_t	buffer_offset;
+
 		std::string	method;
 		std::string	uri;
 		std::string	path;
@@ -87,9 +90,10 @@ namespace HTTP
 		std::map<std::string, std::string> headers;
 		std::string	body;
 		
-		std::size_t	chunk_size;
-
-	private:
+	std::size_t	buffer_offset;
+	std::size_t	chunk_size;
+	std::size_t	headers_total_size;
+	std::size_t	header_count;
 		Request(const Request &other);
 		Request	&operator=(const Request &other);
 		// parse funcs ret 1 if need more data 0 -> complete
@@ -99,13 +103,14 @@ namespace HTTP
 		void	validateVersion(void);
 		void	parseURI(void);
 		// header
-		int	parseHeaders(void);
+		int			parseHeaders(void);
+		std::string	parseHeaderName(std::size_t colon_pos);
+		void		parseHeaderValue(const std::string& name, std::size_t value_start, std::size_t value_end);
+		ParseState	getNextState(void);
 		
 		// body
 		int	parseBody(void);
 		int	parseChunkedBody(void);
-		
-
 		
 	public:
 		Request(void);

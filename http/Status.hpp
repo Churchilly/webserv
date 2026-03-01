@@ -6,7 +6,7 @@
 /*   By: yusudemi <yusudemi@student.42kocaeli.co    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/02/19 16:28:54 by yusudemi          #+#    #+#             */
-/*   Updated: 2026/02/22 12:22:29 by yusudemi         ###   ########.fr       */
+/*   Updated: 2026/03/02 02:21:53 by yusudemi         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,7 +16,7 @@
 # define STATUS_HPP
 
 #include <string>
-#include <unordered_map>
+#include <map>
 
 namespace HTTP
 {
@@ -49,7 +49,8 @@ namespace HTTP
 	class Status
 	{
 	private:
-		static std::unordered_map<int, std::string>	_statuses;
+		static std::map<int, std::string>	_statuses;
+		static void initStatuses();
 	public:
 		// returns the reason string based on status - o(1)
 		static std::string	getReason(int code);
