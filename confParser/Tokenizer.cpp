@@ -21,12 +21,11 @@ std::size_t	Tokenizer::skipWhitespace(const std::string& line, std::size_t i) {
 }
 
 Tokenizer::LexHandler 	Tokenizer::getNextState(char c) const {
-	LexHandler handler = nullptr;
+	LexHandler handler = NULL;
 
-	if (isWhitespace(c))
-		handler = &Tokenizer::lexWord;
-	else if (isCommentStart(c))
-		handler = nullptr;
+
+	if (isCommentStart(c))
+		handler = NULL;
 	else if (isSpecial(c))
 		handler = &Tokenizer::lexSpecial;
 	else if (isQuotedChar(c))
@@ -37,16 +36,53 @@ Tokenizer::LexHandler 	Tokenizer::getNextState(char c) const {
 	return handler;
 }
 
-void Tokenizer::tokenizeLine(const std::string& line) {
-	Tokenizer::LexHandler handler = nullptr;
+void	Tokenizer::tokenizeLine(const std::string& line) {
+	Tokenizer::LexHandler handler = NULL;
 
 	for  (std::size_t index = 0; index < line.size(); index = skipWhitespace(line, index)) {
 		Tokenizer::LexHandler handler = getNextState(line[index]);
-		if (handler == nullptr) {
-			return ;
+		if (handler == NULL) {
+			break ;
 		}
 
 		_buffer.push_back((this->*handler)(line, index));
 	}
 }
 
+Token	Tokenizer::lexQuotedWord(const std::string& line, std::size_t& index) {
+	std::size_t start = index;
+
+	index = line.find(line[start], index + 1);
+	if (index == std::string::npos) {
+		throw TokenizerException("missing terminating " + std::string(line[start], 1) + " character", _lineNum);
+	}
+
+	return Token(line.substr(start + 1, index++ - start - 1), Token::WORD, _lineNum);
+}
+
+Token	Tokenizer::lexUnquotedWord(const std::string& line, std::size_t& index) {
+	std::size_t start = index;
+
+	index = skipWhitespace(line, index);
+	return Token(line.substr(start, index - start), Token::WORD, _lineNum);
+}
+
+Token	Tokenizer::lexSpecial(const std::string& line, std::size_t& index) {
+	Token::TokenType type;
+
+	switch (line[index++]) {
+		case '{':
+			type = Token::L_BRACE;
+			break;
+		case '}':
+			type = Token::R_BRACE;
+			break;
+		case ';':
+			type = Token::SEMICOLON;
+			break;
+		default:
+			throw TokenizerException("unexpected special character", _lineNum);
+	}
+	
+	return Token("", type, _lineNum);
+}

@@ -4,6 +4,7 @@
 # include <istream>
 # include <deque>
 # include <string>
+# include <sstream>
 # include <cstddef>
 # include "Token.hpp"
 
@@ -13,6 +14,7 @@ class Tokenizer
 		std::istream&      _in;
 		std::deque<Token>  _buffer;
 		bool               _eof;
+		std::size_t        _lineNum;
 
 		static const std::string WHITESPACE;
 
@@ -55,9 +57,21 @@ class Tokenizer
 		class TokenizerException : public std::exception {
             private:
                 std::string _msg;
+                std::size_t _line;
+                std::string _formatted;
+
+                std::string	format(const std::string& msg, std::size_t line) {
+                    std::ostringstream os;
+                    os << "line " << line << ": " << msg;
+                    return os.str();
+                }
+
             public:
-                TokenizerException(const std::string& m) : _msg(m) {}
-                virtual const char* what() const throw() { return _msg.c_str(); }
+                TokenizerException(const std::string& msg, std::size_t line)
+                    : _msg(msg), _line(line), _formatted(format(msg, line)) {}
+
+                virtual const char* what()    const throw() { return _formatted.c_str(); }
+                std::size_t         getLine() const         { return _line; }
                 virtual ~TokenizerException() throw() {}
         };
 };
