@@ -1,16 +1,12 @@
 #include "Token.hpp"
 
-Token::Token(const std::string& value, TokenType type, std::size_t line, std::size_t column) :	
+Token::Token(const std::string& value, TokenType type) :	
 	_value(value), 
-	_type(type),
-	_line(line),
-	_column(column) {}
+	_type(type) {}
 
 Token::Token(const Token& other) : 
 	_value(other._value),
-	_type(other._type),
-	_line(other._line), 
-	_column(other._column) {}
+	_type(other._type) {}
 
 Token& Token::operator=(const Token& other)
 {
@@ -18,8 +14,6 @@ Token& Token::operator=(const Token& other)
 	{
 		_value  = other._value;
 		_type   = other._type;
-		_line   = other._line;
-		_column = other._column;
 	}
 	return *this;
 }
@@ -28,5 +22,3 @@ Token::~Token() {}
 
 const std::string& Token::getValue()  const { return _value; }
 TokenType          Token::getType()   const { return _type; }
-std::size_t        Token::getLine()   const { return _line; }
-std::size_t        Token::getColumn() const { return _column;}
