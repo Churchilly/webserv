@@ -5,14 +5,17 @@ const std::string Tokenizer::WHITESPACE = " \t\n\r";
 Tokenizer::Tokenizer(std::istream& in)
 	:	_in(in),
 		_buffer(),
-		_eof(false) {}
+		_lineNum(0) {}
 
 Tokenizer::~Tokenizer() {}
 
 bool	Tokenizer::isCommentStart(char c) const { return (c == '#'); }
 bool	Tokenizer::isSpecial(char c) const { return (c == '{' || c == '}' || c == ';'); }
 bool	Tokenizer::isQuotedChar(char c)	const { return (c == '"' || c == '\''); }
+bool	Tokenizer::isUnquotedChar(char c)	const { return !isWhitespace(c) && !isSpecial(c) && !isCommentStart(c) && !isQuotedChar(c); }
 bool	Tokenizer::isWhitespace(char c)	const { return WHITESPACE.find(c) != std::string::npos; }
+
+bool	Tokenizer::empty() const { return _buffer.empty() && _in.eof(); }
 
 std::size_t	Tokenizer::skipWhitespace(const std::string& line, std::size_t i) {
 	size_t index = line.find_first_not_of(WHITESPACE, i);
@@ -22,7 +25,6 @@ std::size_t	Tokenizer::skipWhitespace(const std::string& line, std::size_t i) {
 
 Tokenizer::LexHandler 	Tokenizer::getNextState(char c) const {
 	LexHandler handler = NULL;
-
 
 	if (isCommentStart(c))
 		handler = NULL;
@@ -63,7 +65,9 @@ Token	Tokenizer::lexQuotedWord(const std::string& line, std::size_t& index) {
 Token	Tokenizer::lexUnquotedWord(const std::string& line, std::size_t& index) {
 	std::size_t start = index;
 
-	index = skipWhitespace(line, index);
+	while (index < line.size() && isUnquotedChar(line[index])) {
+    	++index;
+	}
 	return Token(line.substr(start, index - start), Token::WORD, _lineNum);
 }
 
@@ -81,8 +85,33 @@ Token	Tokenizer::lexSpecial(const std::string& line, std::size_t& index) {
 			type = Token::SEMICOLON;
 			break;
 		default:
-			throw TokenizerException("unexpected special character", _lineNum);
+			throw TokenizerException("unexpected special character" + std::string(line[index - 1], 1), _lineNum);
 	}
 	
 	return Token("", type, _lineNum);
+}
+
+/*	
+	If no characters were extracted for whatever reason (not even the discarded delimiter), getline sets failbit and returns.
+	https://en.cppreference.com/cpp/string/basic_string/getline
+*/
+bool 	Tokenizer::tokenize() {
+	std::string	line;
+	
+	_lineNum++;
+	if (std::getline(_in, line)) { /*boolean evaluation using the void* conversion*/
+		tokenizeLine(line);
+		return true;
+	}
+
+	if (!_in.eof()) {
+		throw TokenizerException("error reading input", _lineNum);
+	}
+
+	return false;
+}
+
+
+const Token& Tokenizer::peek() {
+	return _buffer.front();
 }

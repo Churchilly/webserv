@@ -13,19 +13,20 @@ class Tokenizer
 	private:		
 		std::istream&      _in;
 		std::deque<Token>  _buffer;
-		bool               _eof;
 		std::size_t        _lineNum;
 
 		static const std::string WHITESPACE;
 
+		bool 	tokenize();
 		void 	tokenizeLine(const std::string& line);
-		
+
 		bool 	isCommentStart(char c)	const;
 		bool 	isSpecial(char c)		const;
 		bool	isQuotedChar(char c)	const;
+		bool	isUnquotedChar(char c)	const;
 		bool	isWhitespace(char c)	const;
 
-		std::size_t	Tokenizer::skipWhitespace(const std::string& line, std::size_t i);
+		std::size_t	skipWhitespace(const std::string& line, std::size_t i);
 
 		typedef Token (Tokenizer::*LexHandler)(const std::string&, std::size_t&);
 
@@ -51,7 +52,8 @@ class Tokenizer
 
 		Token next();
 
-		bool empty();
+		bool empty() const;
+		
 		~Tokenizer();
 
 		class TokenizerException : public std::exception {
