@@ -42,7 +42,7 @@ void	Tokenizer::tokenizeLine(const std::string& line) {
 	Tokenizer::LexHandler handler = NULL;
 
 	for  (std::size_t index = 0; index < line.size(); index = skipWhitespace(line, index)) {
-		Tokenizer::LexHandler handler = getNextState(line[index]);
+		handler = getNextState(line[index]);
 		if (handler == NULL) {
 			break ;
 		}
@@ -56,7 +56,7 @@ Token	Tokenizer::lexQuotedWord(const std::string& line, std::size_t& index) {
 
 	index = line.find(line[start], index + 1);
 	if (index == std::string::npos) {
-		throw TokenizerException("missing terminating " + std::string(line[start], 1) + " character", _lineNum);
+		throw TokenizerException("missing terminating " + std::string(1, line[start]) + " character", _lineNum);
 	}
 
 	return Token(line.substr(start + 1, index++ - start - 1), Token::WORD, _lineNum);
@@ -85,7 +85,7 @@ Token	Tokenizer::lexSpecial(const std::string& line, std::size_t& index) {
 			type = Token::SEMICOLON;
 			break;
 		default:
-			throw TokenizerException("unexpected special character" + std::string(line[index - 1], 1), _lineNum);
+			throw TokenizerException("unexpected special character" + std::string(1, line[index - 1]), _lineNum);
 	}
 	
 	return Token("", type, _lineNum);

@@ -32,14 +32,9 @@ class Tokenizer
 
 		Tokenizer::LexHandler getNextState(char c) const;
 
-		Token lexWord(const std::string& line, std::size_t& i);
 		Token lexQuotedWord(const std::string& line, std::size_t& i);
 		Token lexUnquotedWord(const std::string& line, std::size_t& i);
 		Token lexSpecial(const std::string& line, std::size_t& i);
-
-		void  pushEOFToken();
-
-		void  throwIfPendingError();
 
 		Tokenizer(const Tokenizer&);
 		Tokenizer& operator=(const Tokenizer&);
