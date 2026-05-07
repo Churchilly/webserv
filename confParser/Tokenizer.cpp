@@ -111,7 +111,33 @@ bool 	Tokenizer::tokenize() {
 	return false;
 }
 
+const	Token& Tokenizer::peek() {
+	return this->peek(0);
+}
 
-const Token& Tokenizer::peek() {
-	return _buffer.front();
+const	Token& Tokenizer::peek(std::size_t lookahead) {
+	static const Token eof_sentinel("", Token::EOF_TOKEN, 0);
+	
+	if (lookahead < _buffer.size()) {
+		return _buffer[lookahead];
+	}
+
+	while (lookahead >= _buffer.size() && this->tokenize())
+		;
+
+	if (lookahead >= _buffer.size()) {
+		return eof_sentinel;
+	}
+
+	return _buffer[lookahead];
+}
+
+Token	Tokenizer::next() {
+	Token token = this->peek();
+
+	if (token.getType() != Token::EOF_TOKEN) {
+		_buffer.pop_front();
+	}
+	
+	return token;
 }
