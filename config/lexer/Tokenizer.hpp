@@ -36,6 +36,7 @@ class Tokenizer
 		Token lexUnquotedWord(const std::string& line, std::size_t& i);
 		Token lexSpecial(const std::string& line, std::size_t& i);
 
+		Tokenizer();
 		Tokenizer(const Tokenizer&);
 		Tokenizer& operator=(const Tokenizer&);
 
