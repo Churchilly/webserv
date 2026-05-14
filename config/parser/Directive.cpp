@@ -17,8 +17,16 @@ Directive::Directive(Directive::Name name, std::size_t max_args, std::size_t min
 	_args(),
 	_children() {}
 
+Directive::Directive(const Directive &other) :
+	_name(other._name),
+	_max_args(other._max_args),
+	_min_args(other._min_args),
+	_type(other._type),
+	_args(other._args),
+	_children(other._children) {}
 
-Directive::Directive(const Directive &other) {
+
+Directive &Directive::operator=(const Directive &other) {
 	if (this != &other) {
 		this->_name = other._name;
 		this->_min_args = other._min_args;
