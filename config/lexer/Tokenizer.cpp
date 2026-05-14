@@ -15,7 +15,7 @@ bool	Tokenizer::isQuotedChar(char c)	const { return (c == '"' || c == '\''); }
 bool	Tokenizer::isUnquotedChar(char c)	const { return !isWhitespace(c) && !isSpecial(c) && !isCommentStart(c) && !isQuotedChar(c); }
 bool	Tokenizer::isWhitespace(char c)	const { return WHITESPACE.find(c) != std::string::npos; }
 
-bool	Tokenizer::empty() const { return _buffer.empty() && _in.eof(); }
+bool	Tokenizer::empty() { return this->peek().getType() == Token::EOF;}
 
 std::size_t	Tokenizer::skipWhitespace(const std::string& line, std::size_t i) {
 	size_t index = line.find_first_not_of(WHITESPACE, i);

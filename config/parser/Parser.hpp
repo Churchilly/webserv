@@ -13,19 +13,21 @@ class Parser
     private:
         Tokenizer	_tokenizer;
 		Directive*	_root;
-
 		std::map<std::string, Directive>	_registry;
+
+		typedef void (Parser::*DirectiveHandler) (Directive* parent);
+
+		DirectiveHandler _handler[2];
 
 		void	init_registry();
 
 		Directive* createDirective(const std::string& name);
 
-		Directive*	parseServer(Directive* parent);
-        Directive*	parseRoute(Directive* parent);
-        Directive*	parseErrorBlock(Directive* parent);
-		Directive*	parseDirective(Directive* parent);
+        void		parseBlockDirective(Directive* parent);
+		void		parseSimpleDirective(Directive* parent);
+		void		parseDirective(Directive* parent);
 
-		std::vector<std::string>	ParseArguments(Directive* directive);
+		void		parseArguments(Directive* directive, Token::Type delim);
 		
 		Parser();
 		Parser& operator=(const Parser& other);

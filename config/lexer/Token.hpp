@@ -21,9 +21,11 @@ class Token
 		Token& operator=(const Token& other);
 
 		const std::string&	getValue()  const;
-		Type			getType()   const;
+		Type				getType()   const;
 		std::size_t			getLine()	const;
 
+		bool				isDelimeter() const;
+		
 		~Token();
 };
 

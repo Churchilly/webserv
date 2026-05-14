@@ -48,7 +48,7 @@ class Tokenizer
 
 		Token next();
 
-		bool empty() const;
+		bool empty();
 		
 		~Tokenizer();
 

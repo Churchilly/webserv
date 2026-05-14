@@ -26,3 +26,7 @@ Token::~Token() {}
 const std::string&	Token::getValue()  const { return _value; }
 Token::Type	Token::getType()   const { return _type; }
 std::size_t			Token::getLine()   const { return _line; }
+
+bool Token::isDelimeter() const {
+	return (_type == Token::L_BRACE || _type == Token::R_BRACE || _type == Token::SEMICOLON);
+}

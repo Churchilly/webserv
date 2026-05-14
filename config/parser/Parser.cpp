@@ -1,27 +1,34 @@
 #include "Parser.hpp"
 #include "limits.h"
 
-Parser::Parser(std::istream& input) : _tokenizer(input), _root(new Directive(Directive::ROOT, 0, 0, false)) {}
+Parser::Parser(std::istream& input) : _tokenizer(input), _root(new Directive(Directive::ROOT, 0, 0, Directive::Simple)) {
+	init_registry();
+	_handler[Directive::Simple] = &Parser::parseSimpleDirective;
+	_handler[Directive::Block] = &Parser::parseBlockDirective;
+}
 
 void Parser::init_registry() {
-	_registry["server"] = Directive(Directive::SERVER, 0, 0, true);
-	_registry["listen"] = Directive(Directive::LISTEN, 1, 1, false);
-	_registry["route"] = Directive(Directive::ROUTE, 1, 1, true);
-	_registry["alias"] = Directive(Directive::ALIAS, 1, 1, false);
-	_registry["index"] = Directive(Directive::INDEX, 0, ULLONG_MAX, false);
-	_registry["autoindex"] = Directive(Directive::AUTOINDEX, 1, 1, false);
-	_registry["allow_methods"] = Directive(Directive::ALLOW_METHODS, 0, ULLONG_MAX, false);
-	_registry["client_max_body_size"] = Directive(Directive::CLIENT_MAX_BODY_SIZE, 1, 1, false);
-	_registry["cgi_pass"] = Directive(Directive::CGI_PASS, 2, 2, false);
-	_registry["error_page"] = Directive(Directive::ERROR_BLOCK, 0, ULLONG_MAX, true);
-	_registry["error"] = Directive(Directive::ERROR_ENTRY, 2, 2, false);
-	_registry["redirect"] = Directive(Directive::REDIRECT, 2, 2, false);
-	_registry["upload_enable"] = Directive(Directive::UPLOAD_ENABLE, 1, 1, false);
-	_registry["upload_store"] = Directive(Directive::UPLOAD_STORE, 1, 1, false);
+	_registry["server"] = Directive(Directive::SERVER, 0, 0, Directive::Block);
+	_registry["listen"] = Directive(Directive::LISTEN, 1, 1, Directive::Simple);
+	_registry["route"] = Directive(Directive::ROUTE, 1, 1, Directive::Block);
+	_registry["alias"] = Directive(Directive::ALIAS, 1, 1, Directive::Simple);
+	_registry["index"] = Directive(Directive::INDEX, 0, ULLONG_MAX, Directive::Simple);
+	_registry["autoindex"] = Directive(Directive::AUTOINDEX, 1, 1, Directive::Simple);
+	_registry["allow_methods"] = Directive(Directive::ALLOW_METHODS, 0, ULLONG_MAX, Directive::Simple);
+	_registry["client_max_body_size"] = Directive(Directive::CLIENT_MAX_BODY_SIZE, 1, 1, Directive::Simple);
+	_registry["cgi_pass"] = Directive(Directive::CGI_PASS, 2, 2, Directive::Simple);
+	_registry["error_page"] = Directive(Directive::ERROR_BLOCK, 0, ULLONG_MAX, Directive::Block);
+	_registry["error"] = Directive(Directive::ERROR_ENTRY, 2, 2, Directive::Simple);
+	_registry["redirect"] = Directive(Directive::REDIRECT, 2, 2, Directive::Simple);
+	_registry["upload_enable"] = Directive(Directive::UPLOAD_ENABLE, 1, 1, Directive::Simple);
+	_registry["upload_store"] = Directive(Directive::UPLOAD_STORE, 1, 1, Directive::Simple);
 }
 
 
-Directive*	Parser::parse()  { return this->parseDirective(_root); }
+Directive*	Parser::parse()  {
+	this->parseDirective(_root); 
+	return _root;
+}
 
 Directive*	Parser::createDirective(const std::string& name) {
 	std::map<std::string, Directive>::const_iterator it = _registry.find(name);
@@ -32,27 +39,50 @@ Directive*	Parser::createDirective(const std::string& name) {
 	return new Directive(it->second);
 }
 
-std::vector<std::string>	Parser::ParseArguments(Directive* directive) {
-	return std::vector<std::string>();
-}
-
-Directive*	Parser::parseDirective(Directive* parent) {
-	Directive*	directive = NULL;
-
-	while (!_tokenizer.empty()) {
-		const Token &command = _tokenizer.next();
-		if (command.getType() == Token::EOF) {
-			break;
-		}
-
-		directive = createDirective(command.getValue());
-		ParseArguments(directive);
-		if (directive->isBlock() && _tokenizer.next().getType() == Token::L_BRACE) {
-			directive = parseDirective(directive);
-		}
+void	Parser::parseArguments(Directive* directive, Token::Type delim) {
+	
+	while (!_tokenizer.empty() && !_tokenizer.peek().isDelimeter()) {
+		directive->addArg(_tokenizer.next().getValue());
 	}
 
-	return directive;
+	const Token &token = _tokenizer.next();
+	if (token.getType() != delim) {
+		throw ParserException("unexpected token: " + token.getValue(), token.getLine()); 
+	}
+
+	if (!directive->hasValidArgCount()) {
+		throw ParserException("invalid args count: " + token.getValue(), token.getLine()); 
+	}
+}
+
+void	Parser::parseDirective(Directive* parent) {
+	Directive		*current = NULL;
+	Directive::Type	type;
+
+	while (!_tokenizer.empty()) {
+		parent->addChild(
+			current = createDirective(_tokenizer.next().getValue())
+		);
+		type = current->getType();
+		(this->*_handler[type])(current);
+	}
+}
+
+void	Parser::parseSimpleDirective(Directive* parent) {
+	parseArguments(parent, Token::SEMICOLON);
+}
+
+void	Parser::parseBlockDirective(Directive* parent) {
+	parseArguments(parent, Token::L_BRACE);
+	
+	if (_tokenizer.peek().getType() != Token::R_BRACE) {
+		parseDirective(parent);
+	}
+
+	const Token &token = _tokenizer.next();
+	if (token.getType() != Token::R_BRACE) {
+		throw ParserException("unexpected token: " + token.getValue(), token.getLine()); 
+	}
 }
 
 Parser::~Parser() { delete _root; }

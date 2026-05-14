@@ -1,36 +1,53 @@
 #include "Directive.hpp"
 
 Directive::Directive() :
-	_type(UNKNOWN),
+	_name(UNKNOWN),
 	_max_args(0),
 	_min_args(0),
-	_is_block(false),
+	_type(Simple),
 	_args(),
 	_children() {}
 
 
-Directive::Directive(Directive::Type type, std::size_t max_args, std::size_t min_args, bool is_block) :
-	_type(type),
+Directive::Directive(Directive::Name name, std::size_t max_args, std::size_t min_args, Directive::Type type) :
+	_name(name),
 	_max_args(max_args),
 	_min_args(min_args),
-	_is_block(is_block),
+	_type(type),
 	_args(),
 	_children() {}
 
-Directive::Type	Directive::getType() 	const { return _type; }
+
+Directive::Directive(const Directive &other) {
+	if (this != &other) {
+		this->_name = other._name;
+		this->_min_args = other._min_args;
+		this->_max_args = other._max_args;
+		this->_type = other._type;
+		this->_args = other._args;
+		this->_children = other._children;
+	}
+}
+
+
+Directive::Name	Directive::getName()    const { return _name; }
 std::size_t		Directive::getMaxArgs() const { return _max_args; }
 std::size_t		Directive::getMinArgs() const { return _min_args; }
+Directive::Type	Directive::getType()    const { return _type; }
+
 const std::vector<std::string>&	Directive::getArgs() const { return _args; }
 const std::vector<Directive*>&	Directive::getChildren() const { return _children; }
 
-bool	Directive::isBlock() const { return _is_block; }
+bool	Directive::isBlock() const { return _type == Block; }
 
-void	Directive::addArg(const std::string& arg)    { _args.push_back(arg); }
+void	Directive::addArg(const std::string& arg)	{ _args.push_back(arg); }
 void	Directive::addChild(Directive* child)       { _children.push_back(child); }
 
 bool	Directive::isValidArgs() const {
 	return _args.size() >= _min_args && _args.size() <= _max_args;
 }
+
+bool	Directive::hasValidArgCount() const {return ( _args.size() <= _max_args && _args.size() >= _min_args);}
 
 Directive::~Directive() {
 	std::vector<Directive*>::iterator it = _children.begin(), end = _children.end();
