@@ -72,7 +72,7 @@ Token	Tokenizer::lexUnquotedWord(const std::string& line, std::size_t& index) {
 }
 
 Token	Tokenizer::lexSpecial(const std::string& line, std::size_t& index) {
-	Token::TokenType type;
+	Token::Type type;
 
 	switch (line[index++]) {
 		case '{':
@@ -116,7 +116,7 @@ const	Token& Tokenizer::peek() {
 }
 
 const	Token& Tokenizer::peek(std::size_t lookahead) {
-	static const Token eof_sentinel("", Token::EOF_TOKEN, 0);
+	static const Token eof_sentinel("", Token::EOF, 0);
 	
 	if (lookahead < _buffer.size()) {
 		return _buffer[lookahead];
@@ -125,17 +125,13 @@ const	Token& Tokenizer::peek(std::size_t lookahead) {
 	while (lookahead >= _buffer.size() && this->tokenize())
 		;
 
-	if (lookahead >= _buffer.size()) {
-		return eof_sentinel;
-	}
-
-	return _buffer[lookahead];
+	return (lookahead >= _buffer.size()) ? eof_sentinel : _buffer[lookahead];
 }
 
 Token	Tokenizer::next() {
 	Token token = this->peek();
 
-	if (token.getType() != Token::EOF_TOKEN) {
+	if (token.getType() != Token::EOF) {
 		_buffer.pop_front();
 	}
 	

@@ -39,3 +39,7 @@
 
 # debug information files
 *.dwo
+.omx/
+.sonar-token
+.codex
+.clean-tidy

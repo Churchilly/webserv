@@ -19,7 +19,7 @@ class Tokenizer
 
 		bool 	tokenize();
 		void 	tokenizeLine(const std::string& line);
-
+	
 		bool 	isCommentStart(char c)	const;
 		bool 	isSpecial(char c)		const;
 		bool	isQuotedChar(char c)	const;

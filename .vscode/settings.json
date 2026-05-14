@@ -1,0 +1,6 @@
+{
+  "C_Cpp.codeAnalysis.clangTidy.enabled": true,
+  "C_Cpp.codeAnalysis.clangTidy.path": "clang-tidy",
+  "C_Cpp.default.cppStandard": "c++98",
+  "C_Cpp.default.compilerPath": "c++"
+}
