@@ -1,31 +1,5 @@
 #include "Directive.hpp"
 
-namespace {
-	void	deleteChildren(std::vector<Directive*>& children) {
-		std::vector<Directive*>::iterator it = children.begin(), end = children.end();
-
-		for (; it != end; ++it) {
-			delete *it;
-		}
-		children.clear();
-	}
-
-	std::vector<Directive*>	copyChildren(const std::vector<Directive*>& children) {
-		std::vector<Directive*> copy;
-		std::vector<Directive*>::const_iterator it = children.begin(), end = children.end();
-
-		try {
-			for (; it != end; ++it) {
-				copy.push_back(new Directive(**it));
-			}
-		} catch (...) {
-			deleteChildren(copy);
-			throw;
-		}
-		return copy;
-	}
-}
-
 Directive::Directive() :
 	_type(UNKNOWN),
 	_max_args(0),
@@ -49,32 +23,28 @@ Directive::Directive(const Directive &other) :
 	_type(other._type),
 	_max_args(other._max_args),
 	_min_args(other._min_args),
-	_line(other._line),
 	_kind(other._kind),
 	_args(other._args),
-	_children(copyChildren(other._children)) {}
+	_line(other._line),
+	_children(other._children) {}
 
 Directive::Directive(const Directive &prototype, size_t line) :
 	_type(prototype._type),
 	_max_args(prototype._max_args),
 	_min_args(prototype._min_args),
-	_line(line),
 	_kind(prototype._kind),
 	_args(prototype._args),
-	_children() {}
+	_line(line),
+	_children(prototype._children) {}
 
 Directive &Directive::operator=(const Directive &other) {
 	if (this != &other) {
-		std::vector<Directive*> children = copyChildren(other._children);
-
-		deleteChildren(this->_children);
 		this->_kind = other._kind;
 		this->_min_args = other._min_args;
 		this->_max_args = other._max_args;
 		this->_type = other._type;
-		this->_line = other._line;
 		this->_args = other._args;
-		this->_children.swap(children);
+		this->_children = other._children;
 	}
 	return *this;
 }
@@ -97,5 +67,10 @@ bool	Directive::hasValidArgCount() const {return ( _args.size() <= _max_args && 
 bool	Directive::hasChildren() const { return !_children.empty(); }
 
 Directive::~Directive() {
-	deleteChildren(_children);
+	std::vector<Directive*>::iterator it = _children.begin(), end = _children.end();
+	
+	for (; it != end; ++it) {
+		delete *it;
+	}
+
 }
