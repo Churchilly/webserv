@@ -18,7 +18,7 @@ class Parser
 		Directive*	createDirective(const Token& token);
 		Directive*	createRootDirective() const;
 
-		Directive::Kind	classify(const std::string& name);
+		Directive::Kind	classify(const Token& token);
 
         Directive*		parseBlockDirective();
 		Directive*		parseSimpleDirective();

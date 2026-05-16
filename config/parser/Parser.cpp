@@ -35,6 +35,10 @@ Directive* Parser::createRootDirective() const {
 }
 
 Directive*	Parser::createDirective(const Token& token) {
+	if (token.getType() != Token::WORD) {
+        throw ParserException("unexpected directive type: " + token.getValue(), token.getLine());
+    }
+	
 	std::map<std::string, Directive>::const_iterator it = _registry.find(token.getValue());
 	if (it == _registry.end()) {
 		throw ParserException("unknown directive: " + token.getValue(), token.getLine());
@@ -43,10 +47,14 @@ Directive*	Parser::createDirective(const Token& token) {
 	return new Directive(it->second, token.getLine());
 }
 
-Directive::Kind Parser::classify(const std::string& name) {
-	std::map<std::string, Directive>::const_iterator it = _registry.find(name);
+Directive::Kind Parser::classify(const Token& token) {
+	if (token.getType() != Token::WORD) {
+        throw ParserException("unexpected directive type: " + token.getValue(), token.getLine());
+    }
+	
+	std::map<std::string, Directive>::const_iterator it = _registry.find(token.getValue());
 	if (it == _registry.end()) {
-		throw ParserException("unknown directive: " + name, _tokenizer.peek().getLine());
+		throw ParserException("unknown directive: " + token.getValue(), token.getLine());
 	}
 
 	return it->second.getKind(); 
@@ -82,7 +90,7 @@ Directive*	Parser::parseSimpleDirective() {
 }
 
 Directive*	Parser::parseDirective() {
-	return classify(_tokenizer.peek().getValue()) == Directive::Block ? parseBlockDirective() : parseSimpleDirective();
+	return classify(_tokenizer.peek()) == Directive::Block ? parseBlockDirective() : parseSimpleDirective();
 }
 
 Directive*	Parser::parseBlockDirective() {	

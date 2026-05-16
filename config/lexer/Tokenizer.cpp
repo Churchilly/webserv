@@ -68,7 +68,7 @@ Token	Tokenizer::lexUnquotedWord(const std::string& line, std::size_t& index) {
 	while (index < line.size() && isUnquotedChar(line[index])) {
     	++index;
 	}
-	return Token(line.substr(start, index - start), Token::STRING, _lineNum);
+	return Token(line.substr(start, index - start), Token::WORD, _lineNum);
 }
 
 Token	Tokenizer::lexSpecial(const std::string& line, std::size_t& index) {

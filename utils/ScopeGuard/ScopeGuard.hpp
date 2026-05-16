@@ -4,10 +4,10 @@
 # include <cstddef>
 
 template <typename T>
-class DeleteSingle { public: void operator()(T *ptr) { delete ptr; }};
+class DeleteSingle { public: void operator()(T ptr) { delete ptr; }};
 
 template <typename T>
-class DeleteArray { public: void operator()(T* ptr) { delete[] ptr; }};
+class DeleteArray { public: void operator()(T ptr) { delete[] ptr; }};
 
 
 template <typename T, typename Deleter = DeleteSingle<T> >
