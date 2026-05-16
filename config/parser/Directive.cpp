@@ -23,19 +23,22 @@ Directive::Directive(const Directive &other) :
 	_type(other._type),
 	_max_args(other._max_args),
 	_min_args(other._min_args),
-	_kind(other._kind),
-	_args(other._args),
 	_line(other._line),
-	_children(other._children) {}
+	_kind(other._kind),
+	_args(other._args) {
+		copyChildren(other.getChildren());
+	}
 
 Directive::Directive(const Directive &prototype, size_t line) :
 	_type(prototype._type),
 	_max_args(prototype._max_args),
 	_min_args(prototype._min_args),
-	_kind(prototype._kind),
-	_args(prototype._args),
 	_line(line),
-	_children(prototype._children) {}
+	_kind(prototype._kind),
+	_args(prototype._args)  {
+		removeChildren();
+		copyChildren(prototype.getChildren());
+	}
 
 Directive &Directive::operator=(const Directive &other) {
 	if (this != &other) {
@@ -44,7 +47,9 @@ Directive &Directive::operator=(const Directive &other) {
 		this->_max_args = other._max_args;
 		this->_type = other._type;
 		this->_args = other._args;
-		this->_children = other._children;
+		this->_line = other._line;
+		removeChildren();
+		copyChildren(other.getChildren());
 	}
 	return *this;
 }
@@ -66,11 +71,21 @@ void	Directive::addChild(Directive* child)       { _children.push_back(child); }
 bool	Directive::hasValidArgCount() const {return ( _args.size() <= _max_args && _args.size() >= _min_args);}
 bool	Directive::hasChildren() const { return !_children.empty(); }
 
-Directive::~Directive() {
+void	Directive::removeChildren() {
 	std::vector<Directive*>::iterator it = _children.begin(), end = _children.end();
 	
 	for (; it != end; ++it) {
 		delete *it;
 	}
+	_children.clear();
+}
 
+void	Directive::copyChildren(const std::vector<Directive*>& _other) {
+	for (std::vector<Directive*>::const_iterator it = _other.begin(); it != _other.end(); ++it) {
+		_children.push_back(new Directive(**it));
+	}
+}
+
+Directive::~Directive() {
+	removeChildren();
 }

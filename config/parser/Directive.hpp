@@ -39,13 +39,16 @@ class Directive
 		std::vector<std::string>	_args;
 		std::vector<Directive*>	_children;
 
+
+		void	removeChildren();
+		void	copyChildren(const std::vector<Directive*>&	_children);
+
 	public:
 		Directive();
 		Directive(Directive::Type type, std::size_t min_args, std::size_t max_args, size_t line, Directive::Kind kind);
 
 		Directive(const Directive& other);
 		Directive(const Directive& prototype, size_t line);
-		
 		Directive& operator=(const Directive& other);
 
 		Directive::Type					getType()		const;
