@@ -6,7 +6,7 @@
 template <typename T>
 class ScopeGuard;
 
-/* resource: https://www.notion.so/generic-programming-exception-safe-code-clean-361ca004d8bc805c8d0cdfcb007e8db7?source=copy_link*/
+/* resource: https://web-archive.notion.site/generic-programming-exception-safe-code-clean-361ca004d8bc805c8d0cdfcb007e8db7 */
 template <typename T>
 class ScopeGuard<T*>
 {
@@ -22,6 +22,7 @@ class ScopeGuard<T*>
 
         T* operator->() const { return ptr; }
         T* release() { T* temp = ptr; ptr = NULL; return temp; }
+        T* get() const { return ptr; }
 
         ~ScopeGuard() {
                 delete ptr;
