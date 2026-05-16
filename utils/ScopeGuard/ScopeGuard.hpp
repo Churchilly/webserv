@@ -21,8 +21,8 @@ class ScopeGuard<T*, Deleter>
         T*   _ptr;
         Deleter _deleter;
 
-        ScopeGuard(const ScopeGuard& other) : _ptr(NULL), _deleter() { (void)other; }
-        ScopeGuard& operator=(const ScopeGuard& other) { _deleter(_ptr); _ptr = NULL; (void)other; return *this; }
+        ScopeGuard(const ScopeGuard& other);
+        ScopeGuard& operator=(const ScopeGuard& other);
 
     public:
         ScopeGuard() : _ptr(NULL) {}
