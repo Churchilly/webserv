@@ -1,6 +1,6 @@
 #include "Parser.hpp"
 #include "limits.h"
-#include "../utils/ScopeGuard/ScopeGuard.hpp"
+#include "../../utils/ScopeGuard/ScopeGuard.hpp"
 
 Parser::Parser(std::istream& input) : _tokenizer(input), _registry(build_registry()) {}
 
@@ -17,8 +17,8 @@ std::map<std::string, Directive> Parser::build_registry() {
 	reg["allow_methods"] = Directive(Directive::ALLOW_METHODS, 0, ULLONG_MAX, 0, Directive::Simple);
 	reg["client_max_body_size"] = Directive(Directive::CLIENT_MAX_BODY_SIZE, 1, 1, 0, Directive::Simple);
 	reg["cgi_pass"] = Directive(Directive::CGI_PASS, 2, 2, 0, Directive::Simple);
-	reg["error_page"] = Directive(Directive::ERROR_BLOCK, 0, ULLONG_MAX, 0, Directive::Block);
-	reg["error"] = Directive(Directive::ERROR_ENTRY, 2, 2, 0, Directive::Simple);
+	reg["status"] = Directive(Directive::STATUS, 2, ULLONG_MAX, 0, Directive::Simple);
+	reg["error"] = Directive(Directive::ERROR_BLOCK, 0, 0, 0, Directive::Block);
 	reg["redirect"] = Directive(Directive::REDIRECT, 2, 2, 0, Directive::Simple);
 	reg["upload_enable"] = Directive(Directive::UPLOAD_ENABLE, 1, 1, 0, Directive::Simple);
 	reg["upload_store"] = Directive(Directive::UPLOAD_STORE, 1, 1, 0, Directive::Simple);
@@ -86,17 +86,18 @@ Directive*	Parser::parseDirective() {
 }
 
 Directive*	Parser::parseBlockDirective() {	
-	const Token& token = _tokenizer.next();
+	const Token& command = _tokenizer.next();
 	
-	ScopeGuard<Directive*>	directive(createDirective(token));
+	ScopeGuard<Directive*>	directive(createDirective(command));
 	if (directive->getKind() != Directive::Block) {
-		throw ParserException("unexpected token: " + token.getValue(), token.getLine());
+		throw ParserException("unexpected token: " + command.getValue(), command.getLine());
 	}
 
 	parseArguments(directive.get(), Token::L_BRACE);
 	while (!_tokenizer.empty() && !_tokenizer.peek().isDelimeter()) {
-		Directive* child =  parseDirective();
-		directive->addChild(child);
+		ScopeGuard<Directive*>child(parseDirective());
+		directive->addChild(child.get());
+		child.release();
 	}
 
 	const Token& delim = _tokenizer.next(); 
@@ -105,7 +106,7 @@ Directive*	Parser::parseBlockDirective() {
 	}
 
 	if (!directive->hasChildren()) {
-		throw ParserException("empty block directive: " + token.getValue(), token.getLine());
+		throw ParserException("empty block directive: " + command.getValue(), command.getLine());
 	}
 	return directive.release();
 }
@@ -121,8 +122,9 @@ Directive*	Parser::parseRootDirective() {
 	ScopeGuard<Directive*>	root(createRootDirective());
 
 	while (!_tokenizer.empty()) {		
-		Directive*	child = parseBlockDirective();
-		root->addChild(child);
+		ScopeGuard<Directive*> child(parseBlockDirective());
+		root->addChild(child.get());
+		child.release();
 	}
 
 	if (!root->hasChildren()) {

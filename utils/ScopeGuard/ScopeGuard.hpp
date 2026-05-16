@@ -33,7 +33,7 @@ class ScopeGuard<T*, Deleter>
         T* get() const { return _ptr; }
 
         ~ScopeGuard() {
-                _deleter(ptr);
+                _deleter(_ptr);
         }
 };
 
