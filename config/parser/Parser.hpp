@@ -7,25 +7,23 @@
 # include "../lexer/Tokenizer.hpp"
 # include "Directive.hpp"
 
-
 class Parser
 {
     private:
         Tokenizer	_tokenizer;
-		Directive*	_root;
-		std::map<std::string, Directive>	_registry;
+		const std::map<std::string, Directive>	_registry;
+	
+		std::map<std::string, Directive>	build_registry();
 
-		typedef void (Parser::*DirectiveHandler) (Directive* parent);
+		Directive*	createDirective(const Token& token);
+		Directive*	createRootDirective() const;
 
-		DirectiveHandler _handler[2];
+		Directive::Kind	classify(const std::string& name);
 
-		void	init_registry();
-
-		Directive* createDirective(const std::string& name);
-
-        void		parseBlockDirective(Directive* parent);
-		void		parseSimpleDirective(Directive* parent);
-		void		parseDirective(Directive* parent);
+        Directive*		parseBlockDirective();
+		Directive*		parseSimpleDirective();
+		Directive*		parseDirective();
+		Directive*		parseRootDirective();
 
 		void		parseArguments(Directive* directive, Token::Type delim);
 		

@@ -8,7 +8,7 @@
 class Token
 {
 	public:
-		enum Type { WORD, L_BRACE, R_BRACE, SEMICOLON, EOF };
+		enum Type { WORD, STRING, L_BRACE, R_BRACE, SEMICOLON, END };
 
 	private:
 		std::string 	_value;

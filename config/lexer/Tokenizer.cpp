@@ -15,7 +15,7 @@ bool	Tokenizer::isQuotedChar(char c)	const { return (c == '"' || c == '\''); }
 bool	Tokenizer::isUnquotedChar(char c)	const { return !isWhitespace(c) && !isSpecial(c) && !isCommentStart(c) && !isQuotedChar(c); }
 bool	Tokenizer::isWhitespace(char c)	const { return WHITESPACE.find(c) != std::string::npos; }
 
-bool	Tokenizer::empty() { return this->peek().getType() == Token::EOF;}
+bool	Tokenizer::empty() { return this->peek().getType() == Token::END;}
 
 std::size_t	Tokenizer::skipWhitespace(const std::string& line, std::size_t i) {
 	size_t index = line.find_first_not_of(WHITESPACE, i);
@@ -59,7 +59,7 @@ Token	Tokenizer::lexQuotedWord(const std::string& line, std::size_t& index) {
 		throw TokenizerException("missing terminating " + std::string(1, line[start]) + " character", _lineNum);
 	}
 
-	return Token(line.substr(start + 1, index++ - start - 1), Token::WORD, _lineNum);
+	return Token(line.substr(start + 1, index++ - start - 1), Token::STRING, _lineNum);
 }
 
 Token	Tokenizer::lexUnquotedWord(const std::string& line, std::size_t& index) {
@@ -68,7 +68,7 @@ Token	Tokenizer::lexUnquotedWord(const std::string& line, std::size_t& index) {
 	while (index < line.size() && isUnquotedChar(line[index])) {
     	++index;
 	}
-	return Token(line.substr(start, index - start), Token::WORD, _lineNum);
+	return Token(line.substr(start, index - start), Token::STRING, _lineNum);
 }
 
 Token	Tokenizer::lexSpecial(const std::string& line, std::size_t& index) {
@@ -116,7 +116,7 @@ const	Token& Tokenizer::peek() {
 }
 
 const	Token& Tokenizer::peek(std::size_t lookahead) {
-	static const Token eof_sentinel("", Token::EOF, 0);
+	static const Token eof_sentinel("", Token::END, 0);
 	
 	if (lookahead < _buffer.size()) {
 		return _buffer[lookahead];
@@ -131,7 +131,7 @@ const	Token& Tokenizer::peek(std::size_t lookahead) {
 Token	Tokenizer::next() {
 	Token token = this->peek();
 
-	if (token.getType() != Token::EOF) {
+	if (token.getType() != Token::END) {
 		_buffer.pop_front();
 	}
 	

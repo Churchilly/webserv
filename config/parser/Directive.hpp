@@ -8,7 +8,7 @@
 class Directive
 {
 	public:
-		enum Name {
+		enum Type {
 			ROOT,
 			SERVER,
 			LISTEN,
@@ -27,39 +27,42 @@ class Directive
 			UNKNOWN
 		};
 
-		enum Type { Simple = 0, Block = 1};
+		enum Kind { Simple = 0, Block = 1, Root = 2 };
 
 	private:
-		Directive::Name	_name;
+		Directive::Type	_type;
 		std::size_t		_max_args;
 		std::size_t		_min_args;
-		Directive::Type	_type;
+		std::size_t		_line;
+		Directive::Kind	_kind;
 
 		std::vector<std::string>	_args;
 		std::vector<Directive*>	_children;
 
 	public:
 		Directive();
-		Directive(Directive::Name name, std::size_t max_args, std::size_t min_args, Directive::Type type);
+		Directive(Directive::Type type, std::size_t min_args, std::size_t max_args, size_t line, Directive::Kind kind);
 
 		Directive(const Directive& other);
+		Directive(const Directive& prototype, size_t line);
+		
 		Directive& operator=(const Directive& other);
 
-		Directive::Name					getName()     const;
-		std::size_t						getMaxArgs()  const;
-		std::size_t						getMinArgs()  const;
-
-		Directive::Type					getType()     const;
+		Directive::Type					getType()		const;
+		Directive::Kind					getKind()		const;
+		
+		std::size_t						getMaxArgs()	const;
+		std::size_t						getMinArgs()	const;
+		std::size_t						getLine()		const;
+		
 		const std::vector<std::string>&	getArgs()     const;
 		const std::vector<Directive*>&	getChildren() const;
 
-		bool	isBlock() const;
-
+		bool	hasChildren() const;
 		bool	hasValidArgCount() const;
 		void	addArg(const std::string& arg);
 		void	addChild(Directive* child);
-
-		bool	isValidArgs() const;
+		
 		~Directive();
 	};
 
