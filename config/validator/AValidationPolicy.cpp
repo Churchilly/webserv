@@ -2,7 +2,17 @@
 
 #include "algorithm"
 
-AValidationPolicy::AValidationPolicy() {};
+AValidationPolicy::AValidationPolicy() : _allowed(0), _required(0) {};
+
+AValidationPolicy::AValidationPolicy(const AValidationPolicy& other) : _allowed(other._allowed), _required(other._required) {};
+
+const AValidationPolicy&  AValidationPolicy::operator=(const AValidationPolicy& other) {
+	if (this != &other) {
+		_allowed = other._allowed;
+		_required = other._required;
+	}
+	return *this;
+}
 
 AValidationPolicy& 	AValidationPolicy::allowChild(const Directive::Type& type) {
 	_allowed |= type;
@@ -11,11 +21,11 @@ AValidationPolicy& 	AValidationPolicy::allowChild(const Directive::Type& type) {
 
 AValidationPolicy& 	AValidationPolicy::requireChild(const Directive::Type& type) {
 	_required |= type;
-	return *this;
+	return allowChild(type);
 }
 
-bool			AValidationPolicy::isAllowedChild(const Directive& directive) {
-	return _allowed & directive.getType();
+bool	AValidationPolicy::isAllowedChild(const Directive& directive) {
+	return (_allowed & directive.getType()) != 0;
 }
 
 void	AValidationPolicy::validateRequiredChildren(const Directive& directive) {

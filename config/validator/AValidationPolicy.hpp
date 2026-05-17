@@ -12,11 +12,11 @@ class AValidationPolicy
         std::size_t	_allowed;
         std::size_t	_required;
 
-		AValidationPolicy(const AValidationPolicy& other);
-		const AValidationPolicy&  operator=(const AValidationPolicy& other);
-
     public:
         AValidationPolicy();
+
+		const AValidationPolicy&  operator=(const AValidationPolicy& other);
+		AValidationPolicy(const AValidationPolicy& other);
 
         AValidationPolicy&	allowChild(const Directive::Type& type);
         AValidationPolicy&	requireChild(const Directive::Type& type);
@@ -26,7 +26,7 @@ class AValidationPolicy
 
 		virtual void	validateArgs(const Directive& directive) = 0;
         
-        ~AValidationPolicy();
+		virtual ~AValidationPolicy();
 
 
 		class ValidationException : public std::exception {

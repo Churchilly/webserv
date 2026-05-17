@@ -9,23 +9,23 @@ class Directive
 {
 	public:
 		enum Type {
-			ROOT,
-			SERVER,
-			LISTEN,
-			ROUTE,
-			ALIAS,
-			INDEX,
-			AUTOINDEX,
-			ALLOW_METHODS,
-			CLIENT_MAX_BODY_SIZE,
-			CGI_PASS,
-			ERROR_BLOCK,
-			STATUS,
-			REDIRECT,
-			UPLOAD_ENABLE,
-			UPLOAD_STORE,
-			UNKNOWN
-		};
+			ROOT = 1 << 0,
+			SERVER = 1 << 1,
+			LISTEN = 1 << 2,
+			ROUTE = 1 << 3,
+			ALIAS = 1 << 4,
+			INDEX = 1 << 5,
+			AUTOINDEX = 1 << 6,
+			ALLOW_METHODS = 1 << 7,
+			CLIENT_MAX_BODY_SIZE = 1 << 8,
+			CGI_PASS = 1 << 9,
+			ERROR_BLOCK = 1 << 10,
+			STATUS = 1 << 11,
+			REDIRECT = 1 << 12,
+			UPLOAD_ENABLE = 1 << 13,
+			UPLOAD_STORE = 1 << 14,
+			UNKNOWN = 1 << 15
+			};
 
 		enum Kind { Simple = 0, Block = 1, Root = 2 };
 
