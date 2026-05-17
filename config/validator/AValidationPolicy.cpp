@@ -14,12 +14,12 @@ const AValidationPolicy&  AValidationPolicy::operator=(const AValidationPolicy& 
 	return *this;
 }
 
-AValidationPolicy& 	AValidationPolicy::allowChild(const Directive::Type& type) {
+AValidationPolicy*	AValidationPolicy::allowChild(const Directive::Type& type) {
 	_allowed |= type;
-	return *this;
+	return this;
 }
 
-AValidationPolicy& 	AValidationPolicy::requireChild(const Directive::Type& type) {
+AValidationPolicy*	AValidationPolicy::requireChild(const Directive::Type& type) {
 	_required |= type;
 	return allowChild(type);
 }

@@ -18,8 +18,8 @@ class AValidationPolicy
 		const AValidationPolicy&  operator=(const AValidationPolicy& other);
 		AValidationPolicy(const AValidationPolicy& other);
 
-        AValidationPolicy&	allowChild(const Directive::Type& type);
-        AValidationPolicy&	requireChild(const Directive::Type& type);
+        AValidationPolicy*	allowChild(const Directive::Type& type);
+        AValidationPolicy*	requireChild(const Directive::Type& type);
 
         void			validateRequiredChildren(const Directive& directive);
 		bool			isAllowedChild(const Directive& directive);
