@@ -1,5 +1,6 @@
 #include "Validator.hpp"
 #include "ValidationPolicy.hpp"
+#include "ScopeGuard.hpp"
 
 Validator::Validator() : _registry(build_registry()), _root(NULL) {}
 
@@ -41,6 +42,31 @@ std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 	r[Directive::UPLOAD_STORE]         = new UploadStorePolicy();
 
 	return r;
+}
+
+AValidationPolicy*	Validator::getPolicy(Directive *directive) {
+	std::map<Directive::Type, AValidationPolicy*>::const_iterator it = _registry.find(directive->getType());
+	if (it == _registry.end()) {
+		throw ValidatorException("unknown directive", directive->getLine());
+	}
+
+	return it->second;
+}
+
+void	Validator::validateDirective(Directive *directive) {	
+	AValidationPolicy* policy = getPolicy(directive);
+	policy->validateArgs(directive);
+	policy->validateChildren(directive);
+
+	const std::vector<Directive*>&	_children = directive->getChildren();
+	size_t index = -1;
+	while (++index < _children.size()) {
+		validateDirective(_children[index]);
+	}
+}
+
+void	Validator::validate() {
+	validateDirective(_root);
 }
 
 Validator::~Validator() {

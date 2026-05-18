@@ -12,6 +12,8 @@ class AValidationPolicy
         std::size_t	_allowed;
         std::size_t	_required;
 
+		bool			isAllowedChild(Directive::Type type);
+
     public:
         AValidationPolicy();
 
@@ -21,10 +23,8 @@ class AValidationPolicy
         AValidationPolicy*	allowChild(const Directive::Type& type);
         AValidationPolicy*	requireChild(const Directive::Type& type);
 
-        void			validateRequiredChildren(const Directive& directive);
-		bool			isAllowedChild(const Directive& directive);
-
-		virtual void	validateArgs(const Directive& directive) = 0;
+        void			validateChildren(const Directive* directive);
+		virtual void	validateArgs(const Directive* directive) = 0;
         
 		virtual ~AValidationPolicy();
 
