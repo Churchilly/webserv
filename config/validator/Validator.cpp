@@ -9,6 +9,7 @@ Validator::Validator(Directive* root) : _registry(build_registry()), _root(root)
 std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 	std::map<Directive::Type, AValidationPolicy*> r;
 
+	r[Directive::UNKNOWN] = new DefaultPolicy();
 	r[Directive::ROOT] = (new DefaultPolicy())->requireChild(Directive::SERVER);
 
 	r[Directive::SERVER] = (new DefaultPolicy())
@@ -28,19 +29,8 @@ std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 		->allowChild(Directive::UPLOAD_STORE);
 
 	r[Directive::ERROR_BLOCK] = (new DefaultPolicy())->requireChild(Directive::STATUS);
-
 	r[Directive::AUTOINDEX]            = new OnOffPolicy();
 	r[Directive::UPLOAD_ENABLE]        = new OnOffPolicy();
-
-	r[Directive::LISTEN]               = new DefaultPolicy();
-	r[Directive::ALIAS]                = new DefaultPolicy();
-	r[Directive::INDEX]                = new DefaultPolicy();
-	r[Directive::ALLOW_METHODS]        = new DefaultPolicy();
-	r[Directive::CLIENT_MAX_BODY_SIZE] = new DefaultPolicy();
-	r[Directive::CGI_PASS]             = new DefaultPolicy();
-	r[Directive::STATUS]               = new DefaultPolicy();
-	r[Directive::REDIRECT]             = new DefaultPolicy();
-	r[Directive::UPLOAD_STORE]         = new DefaultPolicy();
 
 	return r;
 }
@@ -48,7 +38,7 @@ std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 AValidationPolicy*	Validator::getPolicy(Directive *directive) {
 	std::map<Directive::Type, AValidationPolicy*>::const_iterator it = _registry.find(directive->getType());
 	if (it == _registry.end()) {
-		throw ValidatorException("unknown directive", directive->getLine());
+		return _registry.find(Directive::UNKNOWN)->second;
 	}
 
 	return it->second;
