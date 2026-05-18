@@ -9,15 +9,15 @@ Validator::Validator(Directive* root) : _registry(build_registry()), _root(root)
 std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 	std::map<Directive::Type, AValidationPolicy*> r;
 
-	r[Directive::ROOT] = (new RootPolicy())->requireChild(Directive::SERVER);
+	r[Directive::ROOT] = (new DefaultPolicy())->requireChild(Directive::SERVER);
 
-	r[Directive::SERVER] = (new ServerPolicy())
+	r[Directive::SERVER] = (new DefaultPolicy())
 		->requireChild(Directive::LISTEN)
 		->allowChild(Directive::ROUTE)
 		->allowChild(Directive::ERROR_BLOCK)
 		->allowChild(Directive::CLIENT_MAX_BODY_SIZE);
 
-	r[Directive::ROUTE] = (new RoutePolicy())
+	r[Directive::ROUTE] = (new DefaultPolicy())
 		->allowChild(Directive::ALIAS)
 		->allowChild(Directive::INDEX)
 		->allowChild(Directive::AUTOINDEX)
@@ -27,19 +27,20 @@ std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 		->allowChild(Directive::UPLOAD_ENABLE)
 		->allowChild(Directive::UPLOAD_STORE);
 
-	r[Directive::ERROR_BLOCK] = (new ErrorPolicy())->requireChild(Directive::STATUS);
+	r[Directive::ERROR_BLOCK] = (new DefaultPolicy())->requireChild(Directive::STATUS);
 
-	r[Directive::LISTEN]               = new ListenPolicy();
-	r[Directive::ALIAS]                = new AliasPolicy();
-	r[Directive::INDEX]                = new IndexPolicy();
-	r[Directive::AUTOINDEX]            = new AutoindexPolicy();
-	r[Directive::ALLOW_METHODS]        = new AllowMethodsPolicy();
-	r[Directive::CLIENT_MAX_BODY_SIZE] = new ClientMaxBodySizePolicy();
-	r[Directive::CGI_PASS]             = new CgiPassPolicy();
-	r[Directive::STATUS]               = new StatusPolicy();
-	r[Directive::REDIRECT]             = new RedirectPolicy();
-	r[Directive::UPLOAD_ENABLE]        = new UploadEnablePolicy();
-	r[Directive::UPLOAD_STORE]         = new UploadStorePolicy();
+	r[Directive::AUTOINDEX]            = new OnOffPolicy();
+	r[Directive::UPLOAD_ENABLE]        = new OnOffPolicy();
+
+	r[Directive::LISTEN]               = new DefaultPolicy();
+	r[Directive::ALIAS]                = new DefaultPolicy();
+	r[Directive::INDEX]                = new DefaultPolicy();
+	r[Directive::ALLOW_METHODS]        = new DefaultPolicy();
+	r[Directive::CLIENT_MAX_BODY_SIZE] = new DefaultPolicy();
+	r[Directive::CGI_PASS]             = new DefaultPolicy();
+	r[Directive::STATUS]               = new DefaultPolicy();
+	r[Directive::REDIRECT]             = new DefaultPolicy();
+	r[Directive::UPLOAD_STORE]         = new DefaultPolicy();
 
 	return r;
 }
