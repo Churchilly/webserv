@@ -29,6 +29,8 @@ std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 		->allowChild(Directive::UPLOAD_STORE);
 
 	r[Directive::ERROR_BLOCK] = (new DefaultPolicy())->requireChild(Directive::STATUS);
+	r[Directive::STATUS]               = new StatusUrlPolicy();
+	r[Directive::REDIRECT]             = new StatusUrlPolicy();
 	r[Directive::AUTOINDEX]            = new OnOffPolicy();
 	r[Directive::UPLOAD_ENABLE]        = new OnOffPolicy();
 
