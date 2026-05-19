@@ -34,6 +34,7 @@ std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 	r[Directive::AUTOINDEX]            = new OnOffPolicy();
 	r[Directive::UPLOAD_ENABLE]        = new OnOffPolicy();
 	r[Directive::ALLOW_METHODS]        = new AllowMethodsPolicy();
+	r[Directive::CGI_PASS]             = new CgiPassPolicy();
 
 	return r;
 }

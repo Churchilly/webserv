@@ -7,6 +7,7 @@ class OnOffPolicy   : public AValidationPolicy { public: void	validateArgs(const
 class DefaultPolicy : public AValidationPolicy { public: void	validateArgs(const Directive* directive); };
 class StatusUrlPolicy : public AValidationPolicy { public: void	validateArgs(const Directive* directive); };
 class AllowMethodsPolicy : public AValidationPolicy { public: void	validateArgs(const Directive* directive); };
+class CgiPassPolicy : public AValidationPolicy { public: void	validateArgs(const Directive* directive); };
 
 
 class ListenPolicy : public AValidationPolicy {

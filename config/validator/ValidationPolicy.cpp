@@ -89,6 +89,25 @@ void	AllowMethodsPolicy::validateArgs(const Directive* directive) {
 	}
 }
 
+void	CgiPassPolicy::validateArgs(const Directive* directive) {
+	const std::vector<std::string>& args = directive->getArgs();
+
+	if (args.size() != 2) {
+		throw ValidationException("'cgi_pass' expects extension and interpreter path", directive->getLine());
+	}
+
+	const std::string& ext = args[0];
+	const std::string& interpreter = args[1];
+
+	if (ext.empty() || ext[0] != '.' || ext.size() < 2) {
+		throw ValidationException("'cgi_pass' extension must start with '.' (e.g. .php)", directive->getLine());
+	}
+
+	if (interpreter.empty()) {
+		throw ValidationException("'cgi_pass' interpreter path cannot be empty", directive->getLine());
+	}
+}
+
 void	StatusUrlPolicy::validateArgs(const Directive* directive) {
 	const std::vector<std::string>& args = directive->getArgs();
 
