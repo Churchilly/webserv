@@ -72,7 +72,7 @@ void	Parser::parseArguments(Directive* directive, Token::Type delim) {
 	}
 
 	if (!directive->hasValidArgCount()) {
-		throw ParserException("invalid args count: " + token.getValue(), token.getLine()); 
+		throw ParserException("invalid args count: ", token.getLine()); 
 	}
 }
 

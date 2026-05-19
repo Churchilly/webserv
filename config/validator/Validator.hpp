@@ -17,7 +17,7 @@ class Validator
 
 		static std::map<Directive::Type, AValidationPolicy*>	build_registry();
 		
-	private:
+	public:
 		Validator();
 		Validator(Directive* _root);
 		
