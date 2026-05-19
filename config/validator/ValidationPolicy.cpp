@@ -23,7 +23,7 @@ bool	ListenPolicy::isValidIPv4(const std::string& str) {
 	size_t count = 0;
 
 	for  (size_t index = 0, dot = 0; index < str.size(); index = dot + 1) {
-		dot	= str.find(index);
+		dot	= str.find('.', index);
 		const std::string& octet = str.substr(index, dot);
 		
 		int out;
