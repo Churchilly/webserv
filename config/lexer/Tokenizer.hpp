@@ -7,6 +7,7 @@
 # include <sstream>
 # include <cstddef>
 # include "Token.hpp"
+# include "../../utils/Exception/BaseException.hpp"
 
 class Tokenizer
 {
@@ -52,25 +53,11 @@ class Tokenizer
 		
 		~Tokenizer();
 
-		class TokenizerException : public std::exception {
-            private:
-                std::string _msg;
-                std::size_t _line;
-                std::string _formatted;
-
-                std::string	format(const std::string& msg, std::size_t line) {
-                    std::ostringstream os;
-                    os << "line " << line << ": " << msg;
-                    return os.str();
-                }
-
+		class TokenizerException : public BaseException {
             public:
                 TokenizerException(const std::string& msg, std::size_t line)
-                    : _msg(msg), _line(line), _formatted(format(msg, line)) {}
-
-                virtual const char* what()    const throw() { return _formatted.c_str(); }
-                std::size_t         getLine() const         { return _line; }
-                virtual ~TokenizerException() throw() {}
+                    : BaseException(msg, line) {}
+                ~TokenizerException() throw() {}
         };
 };
 

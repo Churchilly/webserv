@@ -5,6 +5,7 @@
 #include <string>
 #include "../parser/Directive.hpp"
 #include "AValidationPolicy.hpp"
+#include "../../utils/Exception/BaseException.hpp"
 
 class Validator
 {
@@ -26,21 +27,10 @@ class Validator
 		void    validateDirective(Directive *directive);
 		void    validate();
 
-		class ValidatorException : public std::exception {
-			private:
-				std::string _msg;
-				std::size_t _line;
-				std::string _formatted;
-
-				std::string	format(const std::string& msg, std::size_t line) {
-                    std::ostringstream os;
-                    os << "line " << line << ": " << msg;
-                    return os.str();
-                }
-
+		class ValidatorException : public BaseException {
 			public:
-				ValidatorException(const std::string& msg, std::size_t line) : _msg (msg), _line(line), _formatted(format(msg, line)) {}
-				virtual const char* what() const throw() { return _formatted.c_str(); }
+				ValidatorException(const std::string& msg, std::size_t line)
+					: BaseException(msg, line) {}
 				~ValidatorException() throw() {}
 		};
 

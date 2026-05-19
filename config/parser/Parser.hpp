@@ -6,6 +6,7 @@
 # include <map>
 # include "../lexer/Tokenizer.hpp"
 # include "Directive.hpp"
+# include "../../utils/Exception/BaseException.hpp"
 
 class Parser
 {
@@ -38,21 +39,10 @@ class Parser
         
 		~Parser();
 
-		class ParserException : public std::exception {
-			private:
-				std::string _msg;
-				std::size_t _line;
-				std::string _formatted;
-
-				std::string	format(const std::string& msg, std::size_t line) {
-                    std::ostringstream os;
-                    os << "line " << line << ": " << msg;
-                    return os.str();
-                }
-
+		class ParserException : public BaseException {
 			public:
-				ParserException(const std::string& msg, std::size_t line) : _msg (msg), _line(line), _formatted(format(msg, line)) {}
-				virtual const char* what() const throw() { return _formatted.c_str(); }
+				ParserException(const std::string& msg, std::size_t line)
+					: BaseException(msg, line) {}
 				~ParserException() throw() {}
 		};
 

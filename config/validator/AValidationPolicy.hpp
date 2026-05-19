@@ -2,6 +2,7 @@
 # define IValidationPolicy_HPP
 
 #include "../parser/Directive.hpp"
+#include "../../utils/Exception/BaseException.hpp"
 #include <vector>
 #include <istream>
 #include <sstream>
@@ -29,21 +30,10 @@ class AValidationPolicy
 		virtual ~AValidationPolicy();
 
 
-		class ValidationException : public std::exception {
-			private:
-				std::string _msg;
-				std::size_t _line;
-				std::string _formatted;
-
-				std::string	format(const std::string& msg, std::size_t line) {
-                    std::ostringstream os;
-                    os << "line " << line << ": " << msg;
-                    return os.str();
-                }
-
+		class ValidationException : public BaseException {
 			public:
-				ValidationException(const std::string& msg, std::size_t line) : _msg (msg), _line(line), _formatted(format(msg, line)) {}
-				virtual const char* what() const throw() { return _formatted.c_str(); }
+				ValidationException(const std::string& msg, std::size_t line)
+					: BaseException(msg, line) {}
 				~ValidationException() throw() {}
 		};
 
