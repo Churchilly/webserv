@@ -33,6 +33,7 @@ std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 	r[Directive::REDIRECT]             = new StatusUrlPolicy();
 	r[Directive::AUTOINDEX]            = new OnOffPolicy();
 	r[Directive::UPLOAD_ENABLE]        = new OnOffPolicy();
+	r[Directive::ALLOW_METHODS]        = new AllowMethodsPolicy();
 
 	return r;
 }

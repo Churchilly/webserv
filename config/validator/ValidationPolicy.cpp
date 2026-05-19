@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstdio>
+#include <set>
 #include "../../utils/Converter/Converter.hpp"
 
 void	OnOffPolicy::validateArgs(const Directive* directive) {
@@ -65,6 +66,26 @@ void	ListenPolicy::validateArgs(const Directive* directive) {
 	
 	if (!isValidIPv4(ip)) {
 		throw ValidationException("'listen' invalid IP address", directive->getLine());
+	}
+}
+
+void	AllowMethodsPolicy::validateArgs(const Directive* directive) {
+	const std::vector<std::string>& args = directive->getArgs();
+
+	if (args.empty()) {
+		throw ValidationException("'allow_methods' expects at least one method", directive->getLine());
+	}
+
+	std::set<std::string> allowed;
+	allowed.insert("GET");
+	allowed.insert("POST");
+	allowed.insert("DELETE");
+	allowed.insert("TRACE");
+
+	for (size_t index = 0; index < args.size(); ++index) {
+		if (allowed.find(args[index]) == allowed.end()) {
+			throw ValidationException("'allow_methods' expected GET, POST, DELETE or TRACE", directive->getLine());
+		}
 	}
 }
 
