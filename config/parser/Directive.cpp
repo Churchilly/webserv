@@ -57,6 +57,28 @@ Directive &Directive::operator=(const Directive &other) {
 Directive::Type	Directive::getType()    const { return _type; }
 Directive::Kind	Directive::getKind()    const { return _kind; }
 
+std::string	Directive::typeName(Directive::Type type) {
+	switch (type) {
+		case ROOT:                 return "root";
+		case SERVER:               return "server";
+		case LISTEN:               return "listen";
+		case ROUTE:                return "route";
+		case ALIAS:                return "alias";
+		case INDEX:                return "index";
+		case AUTOINDEX:            return "autoindex";
+		case ALLOW_METHODS:        return "allow_methods";
+		case CLIENT_MAX_BODY_SIZE: return "client_max_body_size";
+		case CGI_PASS:             return "cgi_pass";
+		case ERROR_BLOCK:          return "error";
+		case STATUS:               return "status";
+		case REDIRECT:             return "redirect";
+		case UPLOAD_ENABLE:        return "upload_enable";
+		case UPLOAD_STORE:         return "upload_store";
+		case UNKNOWN:              return "unknown";
+	}
+	return "unknown";
+}
+
 std::size_t		Directive::getMaxArgs() const { return _max_args; }
 std::size_t		Directive::getMinArgs() const { return _min_args; }
 std::size_t		Directive::getLine() const { return _line; }

@@ -13,13 +13,13 @@ class Validator
 		const std::map<Directive::Type, AValidationPolicy*>	_registry;
 		Directive*  _root;
 
+		Validator();
 		Validator(const Validator& ohter);
 		Validator   &operator=(const Validator& ohter);
 
 		static std::map<Directive::Type, AValidationPolicy*>	build_registry();
 		
 	public:
-		Validator();
 		Validator(Directive* _root);
 		
 		AValidationPolicy*	getPolicy(Directive *directive);

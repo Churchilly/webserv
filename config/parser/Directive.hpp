@@ -53,6 +53,8 @@ class Directive
 
 		Directive::Type					getType()		const;
 		Directive::Kind					getKind()		const;
+
+		static std::string				typeName(Directive::Type type);
 		
 		std::size_t						getMaxArgs()	const;
 		std::size_t						getMinArgs()	const;

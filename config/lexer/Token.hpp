@@ -25,6 +25,8 @@ class Token
 		std::size_t			getLine()	const;
 
 		bool				isDelimeter() const;
+
+		static std::string	typeName(Type type);
 		
 		~Token();
 };

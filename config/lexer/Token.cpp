@@ -30,3 +30,15 @@ std::size_t			Token::getLine()   const { return _line; }
 bool Token::isDelimeter() const {
 	return (_type == Token::L_BRACE || _type == Token::R_BRACE || _type == Token::SEMICOLON);
 }
+
+std::string	Token::typeName(Token::Type type) {
+	switch (type) {
+		case WORD:      return "word";
+		case STRING:    return "string";
+		case L_BRACE:   return "'{'";
+		case R_BRACE:   return "'}'";
+		case SEMICOLON: return "';'";
+		case END:       return "end of input";
+	}
+	return "unknown";
+}

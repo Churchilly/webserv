@@ -1,8 +1,5 @@
 #include "Validator.hpp"
 #include "ValidationPolicy.hpp"
-#include "ScopeGuard.hpp"
-
-Validator::Validator() : _registry(build_registry()), _root(NULL) {}
 
 Validator::Validator(Directive* root) : _registry(build_registry()), _root(root) {}
 
@@ -53,10 +50,10 @@ void	Validator::validateDirective(Directive *directive) {
 	policy->validateArgs(directive);
 	policy->validateChildren(directive);
 
-	const std::vector<Directive*>&	_children = directive->getChildren();
-	size_t index = -1;
-	while (++index < _children.size()) {
-		validateDirective(_children[index]);
+	const std::vector<Directive*>&	children = directive->getChildren();
+	
+	for (size_t index = 0; index < children.size(); index++) {
+		validateDirective(children[index]);
 	}
 }
 
