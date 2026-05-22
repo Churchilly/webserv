@@ -126,3 +126,16 @@ void	StatusUrlPolicy::validateArgs(const Directive* directive) {
 		throw ValidationException("target URL cannot be empty", directive->getLine());
 	}
 }
+
+void	BodySizePolicy::validateArgs(const Directive* directive) {
+	const std::vector<std::string>& args = directive->getArgs();
+
+	if (args.size() != 1) {
+		throw ValidationException("'client_max_body_size' expects exactly one argument", directive->getLine());
+	}
+
+	long	size = 0;
+	if (!Converter::isAllNum(args[0]) || !Converter::to<long>(args[0], size, Converter::intRange)) {
+		throw ValidationException("'client_max_body_size' expects a non-negative byte count", directive->getLine());
+	}
+}

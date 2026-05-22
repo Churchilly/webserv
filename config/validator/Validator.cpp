@@ -32,6 +32,8 @@ std::map<Directive::Type, AValidationPolicy*>	Validator::build_registry() {
 	r[Directive::UPLOAD_ENABLE]        = new OnOffPolicy();
 	r[Directive::ALLOW_METHODS]        = new AllowMethodsPolicy();
 	r[Directive::CGI_PASS]             = new CgiPassPolicy();
+	r[Directive::LISTEN]               = new ListenPolicy();
+	r[Directive::CLIENT_MAX_BODY_SIZE] = new BodySizePolicy();
 
 	return r;
 }
