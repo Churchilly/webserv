@@ -7,15 +7,14 @@
 # include "../lexer/Tokenizer.hpp"
 # include "Directive.hpp"
 # include "../../utils/Exception/BaseException.hpp"
+# include "../directive/DirectiveRegistry.hpp"
 
 class Parser
 {
     private:
-        Tokenizer	_tokenizer;
-		const std::map<std::string, Directive>	_registry;
+		Tokenizer			_tokenizer;
+		const DirectiveRegistry&	_registry;
 	
-		std::map<std::string, Directive>	build_registry();
-
 		Directive*	createDirective(const Token& token);
 		Directive*	createRootDirective() const;
 
@@ -33,7 +32,7 @@ class Parser
 		Parser(const Parser& other);
     
 	public:
-		Parser(std::istream& input);
+		Parser(std::istream& input, DirectiveRegistry& registry);
 
 		Directive*	parse();
         

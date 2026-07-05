@@ -9,7 +9,7 @@ class Directive
 {
 	public:
 		enum Type {
-			ROOT = 1 << 0,
+			UNKNOWN = 1 << 0,
 			SERVER = 1 << 1,
 			LISTEN = 1 << 2,
 			ROUTE = 1 << 3,
@@ -24,50 +24,39 @@ class Directive
 			REDIRECT = 1 << 12,
 			UPLOAD_ENABLE = 1 << 13,
 			UPLOAD_STORE = 1 << 14,
-			UNKNOWN = 1 << 15
-			};
+			ROOT = 1 << 15
+		};
 
-		enum Kind { Simple = 0, Block = 1, Root = 2 };
+		enum Kind { Unknown = 0, Block = 1, Root = 2, Simple = 3 };
 
 	private:
-		Directive::Type	_type;
-		std::size_t		_max_args;
-		std::size_t		_min_args;
-		std::size_t		_line;
-		Directive::Kind	_kind;
+		std::string			_name;
+		std::size_t			_line;
+		Kind				_kind;
 
 		std::vector<std::string>	_args;
-		std::vector<Directive*>	_children;
-
+		std::vector<Directive*>		_children;
 
 		void	removeChildren();
-		void	copyChildren(const std::vector<Directive*>&	_children);
+		void	copyChildren(const std::vector<Directive*>& children);
 
 	public:
 		Directive();
-		Directive(Directive::Type type, std::size_t min_args, std::size_t max_args, size_t line, Directive::Kind kind);
-
+		Directive(const std::string name, std::size_t line, Directive::Kind kind);
 		Directive(const Directive& other);
-		Directive(const Directive& prototype, size_t line);
-		Directive& operator=(const Directive& other);
 
-		Directive::Type					getType()		const;
+		const std::string&				getName()		const;
 		Directive::Kind					getKind()		const;
-
-		static std::string				typeName(Directive::Type type);
-		
-		std::size_t						getMaxArgs()	const;
-		std::size_t						getMinArgs()	const;
 		std::size_t						getLine()		const;
-		
+
 		const std::vector<std::string>&	getArgs()     const;
 		const std::vector<Directive*>&	getChildren() const;
 
 		bool	hasChildren() const;
-		bool	hasValidArgCount() const;
+
 		void	addArg(const std::string& arg);
 		void	addChild(Directive* child);
-		
+
 		~Directive();
 	};
 

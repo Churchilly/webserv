@@ -12,7 +12,7 @@ class Token
 
 	private:
 		std::string 	_value;
-		Type		_type;
+		Type			_type;
 		std::size_t		_line;
 
 	public:

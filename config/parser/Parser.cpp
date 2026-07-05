@@ -2,29 +2,7 @@
 #include "limits.h"
 #include "../../utils/ScopeGuard/ScopeGuard.hpp"
 
-Parser::Parser(std::istream& input) : _tokenizer(input), _registry(build_registry()) {}
-
-std::map<std::string, Directive> Parser::build_registry() {
-	
-	std::map<std::string, Directive>	reg;
-
-	reg["server"] = Directive(Directive::SERVER, 0, 0, 0, Directive::Block);
-	reg["listen"] = Directive(Directive::LISTEN, 1, 1, 0, Directive::Simple);
-	reg["route"] = Directive(Directive::ROUTE, 1, 1, 0, Directive::Block);
-	reg["alias"] = Directive(Directive::ALIAS, 1, 1, 0, Directive::Simple);
-	reg["index"] = Directive(Directive::INDEX, 0, ULLONG_MAX, 0, Directive::Simple);
-	reg["autoindex"] = Directive(Directive::AUTOINDEX, 1, 1, 0, Directive::Simple);
-	reg["allow_methods"] = Directive(Directive::ALLOW_METHODS, 0, ULLONG_MAX, 0, Directive::Simple);
-	reg["client_max_body_size"] = Directive(Directive::CLIENT_MAX_BODY_SIZE, 1, 1, 0, Directive::Simple);
-	reg["cgi_pass"] = Directive(Directive::CGI_PASS, 2, 2, 0, Directive::Simple);
-	reg["status"] = Directive(Directive::STATUS, 2, ULLONG_MAX, 0, Directive::Simple);
-	reg["error"] = Directive(Directive::ERROR_BLOCK, 0, 0, 0, Directive::Block);
-	reg["redirect"] = Directive(Directive::REDIRECT, 2, 2, 0, Directive::Simple);
-	reg["upload_enable"] = Directive(Directive::UPLOAD_ENABLE, 1, 1, 0, Directive::Simple);
-	reg["upload_store"] = Directive(Directive::UPLOAD_STORE, 1, 1, 0, Directive::Simple);
-	
-	return reg;
-}
+Parser::Parser(std::istream& input, DirectiveRegistry& regisrty) : _tokenizer(input), _registry(regisrty) {}
 
 Directive*	Parser::parse()  {
 	return this->parseRootDirective();
@@ -121,11 +99,9 @@ Directive*	Parser::parseBlockDirective() {
 }
 
 
-/*	root             = block_direcive+ ;
-	directive        = block_directive | simple_directive ;
-	block_directive  = WORD[is_block] arg* "{" directive* "}" ;
-	simple_directive = WORD[is_simple] arg+ ";" ;
-	arg              = WORD | STRING ;							
+/*	root      = directive+
+	directive = WORD arg* ( ";" | "{" directive* "}" )
+	arg       = WORD | STRING
 */
 Directive*	Parser::parseRootDirective() {
 	ScopeGuard<Directive*>	root(createRootDirective());
@@ -139,6 +115,7 @@ Directive*	Parser::parseRootDirective() {
 	if (!root->hasChildren()) {
 		throw ParserException("empty configuration file", _tokenizer.peek().getLine());
 	}
+	
 	return root.release();
 }
 
