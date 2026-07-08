@@ -1,15 +1,3 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Signal.cpp                                         :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: yusudemi <yusudemi@student.42kocaeli.co    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/02/18 20:49:05 by yusudemi          #+#    #+#             */
-/*   Updated: 2026/02/18 20:57:28 by yusudemi         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #include "Signal.hpp"
 
 volatile sig_atomic_t Signal::fast_shutdown = 0;
@@ -32,6 +20,7 @@ void Signal::init(void)
 	std::signal(SIGINT, handler);
 	std::signal(SIGQUIT, handler);
 	std::signal(SIGUSR1, handler);
+	std::signal(SIGPIPE, SIG_IGN);
 }
 
 bool Signal::checkShutdown(void) { return fast_shutdown != 0; }

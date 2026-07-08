@@ -5,6 +5,8 @@ https://www.youtube.com/watch?v=qn4rw_gZ_0Q
 https://www.youtube.com/watch?v=1EUJboWF-tc&t=110s
 https://beej.us/guide/bgnet/html/
 https://www.kwcsangli.in/uploads/Computer_Networking_A_Top-Down_Approach_Ross.pdf
+UNIX Network Programming, Volume 1 (W. Richard Stevens) -> book
+https://www.kegel.com/c10k.html
 
 webserv specified
 https://www.rfc-editor.org/rfc/pdfrfc/rfc1945.txt.pdf
@@ -21,3 +23,6 @@ dont forget to add error code 418 [https://http.cat/status/418]
 
 signal handling ref:
 https://nginx.org/en/docs/control.html
+
+checkout
+https://github.com/aolarchive/ribs2
