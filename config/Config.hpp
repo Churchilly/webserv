@@ -11,6 +11,7 @@ class Config
 
 	public:
 		Config();
+		Config(const std::string conf); // implementation needed
 		Config(const Config& other);
 		Config& operator=(const Config& other);
 

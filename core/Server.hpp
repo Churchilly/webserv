@@ -1,32 +1,47 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Server.hpp                                         :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: yusudemi <yusudemi@student.42kocaeli.co    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/02/17 19:24:26 by yusudemi          #+#    #+#             */
-/*   Updated: 2026/02/18 19:24:48 by yusudemi         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #ifndef SERVER_HPP
 # define SERVER_HPP
+
+# include <sys/epoll.h>
+# include <string>
+# include <vector>
+# include <map>
+# include "Config.hpp"
+# include "ServerListener.hpp"
+# include "ServerClient.hpp"
+
+# define MAX_CONNECTIONS = 4096;
 
 class Server
 {
 private:
-	/* data */
-private:
+	int                                 _epoll_fd;
+	Config                              _config;
+	std::vector<ServerListener*>		_listeners;
+	std::map<int, ServerClient*>		_clients;
+	std::vector<ServerClient*>			_free_clients;
+
 	Server(const Server &other);
-	Server	&operator=(const Server &other);
+	Server &operator=(const Server &other);
+
+	std::string createHostPortKey(const std::string& host, int port);
+	void        addToEpoll(int fd, uint32_t events, EventContext* context);
+	void        modifyEpoll(int fd, uint32_t events, EventContext* context);
+	void        removeFromEpoll(int fd);
+
+	void        handleNewConnection(ServerListener* listener);
+	void        handleClientRead(ServerClient* client);
+	void        handleClientWrite(ServerClient* client);
+	void        disconnectClient(ServerClient* client);
+
 public:
-	Server(void);
+	Server(const Config& config);
 	~Server(void);
-	
-	int		init();
-	void	up();
-	void	down();
+    
+	// dont even thing to move this func's to contructor or destructor
+	int		initSockets(void);	
+	void	initWorker(void);
+	void	up(void);
+	void	down(void);
 };
 
 #endif

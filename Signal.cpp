@@ -4,7 +4,7 @@ volatile sig_atomic_t Signal::fast_shutdown = 0;
 volatile sig_atomic_t Signal::graceful_shutdown = 0;
 volatile sig_atomic_t Signal::reopen_log_files = 0;
 
-void Signal::handler(int sig)
+void Signal::handlerWorker(int sig)
 {
 	if (sig == SIGTERM || sig == SIGINT)
 		fast_shutdown = 1;
@@ -14,14 +14,36 @@ void Signal::handler(int sig)
 		reopen_log_files = 1;
 }
 
-void Signal::init(void)
+void Signal::initWorker(void)
 {
-	std::signal(SIGTERM, handler);
-	std::signal(SIGINT, handler);
-	std::signal(SIGQUIT, handler);
-	std::signal(SIGUSR1, handler);
+	std::signal(SIGTERM, handlerWorker);
+	std::signal(SIGINT, handlerWorker);
+	std::signal(SIGQUIT, handlerWorker);
+	std::signal(SIGUSR1, handlerWorker);
 	std::signal(SIGPIPE, SIG_IGN);
 }
+
+void Signal::handlerMaster(int sig)
+{
+	if (sig == SIGTERM || sig == SIGINT)
+		fast_shutdown = 1;
+	else if (sig == SIGQUIT)
+		graceful_shutdown = 1;
+	else if (sig == SIGUSR1)
+		reopen_log_files = 1;
+
+	Master::forwardSignalToWorkers(sig);
+}
+
+void Signal::initMaster(void)
+{
+	std::signal(SIGTERM, handlerMaster);
+	std::signal(SIGINT, handlerMaster);
+	std::signal(SIGQUIT, handlerMaster);
+	std::signal(SIGUSR1, handlerMaster);
+	std::signal(SIGPIPE, SIG_IGN);
+}
+
 
 bool Signal::checkShutdown(void) { return fast_shutdown != 0; }
 

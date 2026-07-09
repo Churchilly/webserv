@@ -10,6 +10,7 @@
 
 using HTTP::Request;
 
+// utils
 namespace
 {
 	static inline bool isListSyntaxHeader(const std::string& name)
@@ -32,7 +33,6 @@ namespace
 }
 
 // private
-
 std::vector< std::pair<std::string, std::string> >::iterator Request::findHeader(const std::string& key)
 {
 	for (std::vector< std::pair<std::string, std::string> >::iterator it = headers.begin(); it != headers.end(); ++it)
@@ -77,14 +77,14 @@ void	Request::appendBodyData(const char *data, std::size_t size)
 {
 	if (size == 0)
 		return;
-
-	if (body_expected > HTTP::Limits::MAX_BODY_IN_MEMORY)
+	if (body_received + size > HTTP::Limits::MAX_BODY_SIZE)
+		throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
+	if (body_expected > HTTP::Limits::MAX_BODY_IN_MEMORY
+		|| body_received + size > HTTP::Limits::MAX_BODY_IN_MEMORY)
 		openBodyFile();
 
 	if (!body_on_disk)
-	{
 		body.append(data, size);
-	}
 	else
 	{
 		std::size_t written = 0;
@@ -271,20 +271,7 @@ void	Request::parseURI(void)
 	}
 
 	if (path.empty() || path[0] != '/')
-	{
-		if (path.find("http://") == 0 || path.find("https://") == 0)
-		{
-			std::size_t path_start = path.find('/', 8);
-			if (path_start != std::string::npos)
-				path = path.substr(path_start);
-			else
-				path = "/";
-		}
-		else if (path != "*")
-		{
-			throw HTTP::Exception(HTTP::StatusCodes::BAD_REQUEST);
-		}
-	}
+		throw HTTP::Exception(HTTP::StatusCodes::BAD_REQUEST);
 }
 
 int	Request::parseHeaders(void)
@@ -442,17 +429,129 @@ int	Request::parseBody(void)
 		if (chunk.offset == chunk.data.size())
 			input_chunks.pop_front();
 	}
-
 	if (body_received < body_expected)
 		return 1;
-
 	state = DONE;
 	return 0;
 }
-
-int	Request::parseChunkedBody(void)
+// fucking chunkedBody standarts
+// -> https://datatracker.ietf.org/doc/html/rfc7230#section-3.3.3
+// fucking chunked have a lot of attacks
+// test this with the common attacks i try to cover cases but not sure if i cover all
+// https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/16-Testing_for_HTTP_Request_Smuggling
+int Request::parseChunkedBody(void)
 {
-	return 1;
+    while (true)
+    {
+        switch (chunk_state)
+        {
+            case CHUNK_SIZE:
+            {
+                std::string line;
+                if (readLine(line, 256))
+                    return 1; 
+
+                std::size_t ext_pos = line.find(';');
+                std::string hex_str = (ext_pos != std::string::npos) ? line.substr(0, ext_pos) : line;
+
+                hex_str.erase(hex_str.find_last_not_of(" \t") + 1);
+
+                if (hex_str.empty())
+                    throw HTTP::Exception(HTTP::StatusCodes::BAD_REQUEST);
+
+                std::size_t parsed_size = 0;
+                for (std::size_t i = 0; i < hex_str.length(); ++i)
+                {
+					if (parsed_size > (std::string::npos / 16))
+						throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
+                    char c = hex_str[i];
+                    parsed_size *= 16;
+                    if (c >= '0' && c <= '9') parsed_size += (c - '0');
+                    else if (c >= 'a' && c <= 'f') parsed_size += (c - 'a' + 10);
+                    else if (c >= 'A' && c <= 'F') parsed_size += (c - 'A' + 10);
+                    else throw HTTP::Exception(HTTP::StatusCodes::BAD_REQUEST);
+                }
+				if (body_received + parsed_size > HTTP::Limits::MAX_BODY_SIZE)
+					throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
+                current_chunk_size = parsed_size;
+                current_chunk_bytes_read = 0;
+
+                if (current_chunk_size == 0)
+                    chunk_state = CHUNK_TRAILER;
+                else
+                    chunk_state = CHUNK_DATA;
+                
+                break;
+            }
+            case CHUNK_DATA:
+            {
+                std::size_t needed = current_chunk_size - current_chunk_bytes_read;
+                if (needed == 0)
+                {
+                    chunk_state = CHUNK_CRLF;
+                    break;
+                }
+
+                if (input_size == 0) 
+                    return 1;
+
+                std::size_t take = 0;
+                while (needed > 0 && !input_chunks.empty())
+                {
+                    HTTP::RequestInputChunk& chunk = input_chunks.front();
+                    std::size_t available = chunk.data.size() - chunk.offset;
+                    std::size_t to_read = std::min(available, needed);
+
+                    appendBodyData(&chunk.data[chunk.offset], to_read);
+                    
+                    chunk.offset += to_read;
+                    input_size -= to_read;
+                    current_chunk_bytes_read += to_read;
+                    needed -= to_read;
+
+                    if (chunk.offset == chunk.data.size())
+                        input_chunks.pop_front();
+                }
+
+                if (current_chunk_bytes_read < current_chunk_size)
+                    return 1;
+
+                chunk_state = CHUNK_CRLF;
+                break;
+            }
+            case CHUNK_CRLF:
+            {
+                std::string line;
+                if (readLine(line, 10)) 
+                    return 1;
+
+                if (!line.empty())
+                    throw HTTP::Exception(HTTP::StatusCodes::BAD_REQUEST);
+
+                chunk_state = CHUNK_SIZE;
+                break;
+            }
+            case CHUNK_TRAILER:
+            {
+                std::string line;
+                if (readLine(line, HTTP::Limits::MAX_HEADER_LINE)) 
+                    return 1;
+				
+                if (line.empty())
+                {
+                    state = DONE;
+                    return 0;
+                }
+				header_count++;
+				if (header_count > HTTP::Limits::MAX_HEADER_COUNT)
+					throw HTTP::Exception(HTTP::StatusCodes::HEADER_FIELDS_TOO_LARGE);
+				headers_total_size += line.length() + 2;
+				if (headers_total_size > HTTP::Limits::MAX_HEADERS_TOTAL)
+					throw HTTP::Exception(HTTP::StatusCodes::HEADER_FIELDS_TOO_LARGE);
+                break;
+            }
+        }
+    }
 }
 
 // public
@@ -465,6 +564,9 @@ Request::Request(void) : state(PARSE_REQUEST_LINE), input_size(0), header_search
 	body_expected = 0;
 	body_received = 0;
 	body_on_disk = false;
+	chunk_state = CHUNK_SIZE;
+	current_chunk_size = 0;
+	current_chunk_bytes_read = 0;
 }
 
 Request::~Request(void)
@@ -540,3 +642,37 @@ const std::string& Request::getBodyFilePath(void) const { return body_file_path;
 bool Request::isBodyOnDisk(void) const { return body_on_disk; }
 
 bool Request::isComplete(void) const { return state == DONE; }
+
+// since no alloc in runtime use this after client connection ends
+void Request::clear(void)
+{
+	state = PARSE_REQUEST_LINE;
+	input_chunks.clear();
+	input_size = 0;
+	header_search_offset = 0;
+	method.clear();
+	uri.clear();
+	path.clear();
+	query.clear();
+	version.clear();
+	headers.clear();
+	headers_total_size = 0;
+	header_count = 0;
+	body.clear();
+	if (body_fd != -1)
+	{
+		close(body_fd);
+		body_fd = -1;
+	}
+	if (!body_file_path.empty())
+	{
+		unlink(body_file_path.c_str());
+		body_file_path.clear();
+	}
+	body_expected = 0;
+	body_received = 0;
+	body_on_disk = false;
+	chunk_state = CHUNK_SIZE;
+	current_chunk_size = 0;
+	current_chunk_bytes_read = 0;
+}

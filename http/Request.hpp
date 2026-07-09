@@ -82,6 +82,17 @@ namespace HTTP
 			PARSE_CHUNKED_BODY,
 			DONE
 		};
+		enum ChunkState
+		{
+			CHUNK_SIZE,
+			CHUNK_DATA,
+			CHUNK_CRLF,
+			CHUNK_TRAILER
+		};
+		ChunkState  chunk_state;
+		std::size_t current_chunk_size;
+		std::size_t current_chunk_bytes_read;
+	
 		ParseState state;
 		std::deque<RequestInputChunk> input_chunks;
 		std::size_t input_size;
@@ -148,6 +159,8 @@ namespace HTTP
 		const std::string& getBodyFilePath(void) const;
 		bool isBodyOnDisk(void) const;
 		bool isComplete(void) const;
+
+		void	clear();
 	};
 }
 

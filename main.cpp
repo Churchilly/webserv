@@ -27,16 +27,12 @@ int main(int argc, char **argv)
 
 	try
 	{
-		Signal::init();
-		// Config	server_conf(config_file);
-		
+		Master webserv(config_file);
+		webserv.run();
 	}
 	catch(const std::exception& e)
 	{
-		std::cerr << e.what() << '\n';
+		std::cerr << "[Error] Webserv crashed: " << e.what() << std::endl;
+		return (1);
 	}
-	
-	Server	serv;
-	
-	
 }

@@ -26,3 +26,10 @@ https://nginx.org/en/docs/control.html
 
 checkout
 https://github.com/aolarchive/ribs2
+
+
+## notes for config
+- Need server_name for virtual hosting 
+-->(std::vector<std::string> _server_names;)
+--> virtual hosting syntax: https://github.com/Churchilly/INCEPTION-FT/blob/main/srcs/services/nginx/conf/default.conf
+- Config(const std::string conf); // implementation needed

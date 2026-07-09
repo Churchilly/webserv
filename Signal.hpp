@@ -1,15 +1,3 @@
-/* ************************************************************************** */
-/*                                                                            */
-/*                                                        :::      ::::::::   */
-/*   Signal.hpp                                         :+:      :+:    :+:   */
-/*                                                    +:+ +:+         +:+     */
-/*   By: yusudemi <yusudemi@student.42kocaeli.co    +#+  +:+       +#+        */
-/*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/02/18 20:49:02 by yusudemi          #+#    #+#             */
-/*   Updated: 2026/02/18 20:59:23 by yusudemi         ###   ########.fr       */
-/*                                                                            */
-/* ************************************************************************** */
-
 #ifndef SIGNAL_HPP
 # define SIGNAL_HPP
 
@@ -27,6 +15,8 @@ USR1	re-opening log files
 USR2	upgrading an executable file
 WINCH	graceful shutdown of worker processes -> cant since we cant havnt any worker [fork]
 */
+# include "Master.hpp"
+
 class Signal
 {
 private:
@@ -39,9 +29,11 @@ private:
 	Signal	&operator=(const Signal &);
 	~Signal(void);
 
-	static void	handler(int sig);
+	static void	handlerWorker(int sig);
+	static void	handlerMaster(int sig);
 public:
-	static void init();
+	static void initWorker();
+	static void initMaster();
 
 	// checkers-getters
 	static bool	checkShutdown();
