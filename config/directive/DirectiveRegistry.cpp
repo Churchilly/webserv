@@ -1,57 +1,44 @@
 #include <climits>
 #include "DirectiveRegistry.hpp"
-#include "DirectiveSchemaBuilder.hpp"
 
 DirectiveRegistry::DirectiveRegistry() {
-	_registry["server"] = DirectiveSchemaBuilder().type(Directive::SERVER).kind(Directive::Block)
-		.require(Directive::LISTEN).allow(Directive::ROUTE).allow(Directive::ERROR_BLOCK)
-		.allow(Directive::CLIENT_MAX_BODY_SIZE)
-		.build();
 
-	_registry["route"] = DirectiveSchemaBuilder().type(Directive::ROUTE).kind(Directive::Block)
-		.args(1, 1).allow(Directive::ALIAS).allow(Directive::INDEX).allow(Directive::AUTOINDEX).allow(Directive::ALLOW_METHODS)
-		.allow(Directive::REDIRECT).allow(Directive::CGI_PASS).allow(Directive::UPLOAD_ENABLE).allow(Directive::UPLOAD_STORE)
-		.build();
+	_registry["server"] = makeSchema(Directive::SERVER, Directive::Block, 0, 0,
+		Directive::LISTEN | Directive::ROUTE | Directive::ERROR_BLOCK | Directive::CLIENT_MAX_BODY_SIZE,
+		Directive::LISTEN);
 
-	_registry["error"] = DirectiveSchemaBuilder().type(Directive::ERROR_BLOCK).kind(Directive::Block)
-		.require(Directive::STATUS)
-		.build();
+	_registry["route"] = makeSchema(Directive::ROUTE, Directive::Block, 1, 1,
+		Directive::ALIAS | Directive::INDEX | Directive::AUTOINDEX | Directive::ALLOW_METHODS |
+		Directive::REDIRECT | Directive::CGI_PASS | Directive::UPLOAD_ENABLE | Directive::UPLOAD_STORE);
 
-	_registry["listen"] = DirectiveSchemaBuilder().type(Directive::LISTEN).kind(Directive::Simple).args(1, 1)
-		.build();
+	_registry["error"] = makeSchema(Directive::ERROR_BLOCK, Directive::Block, 0, 0,
+		Directive::STATUS, Directive::STATUS);
 
-	_registry["alias"] = DirectiveSchemaBuilder().type(Directive::ALIAS).kind(Directive::Simple).args(1, 1)
-		.build();
+	_registry["listen"]               = makeSchema(Directive::LISTEN, Directive::Simple, 1, 1);
+	_registry["alias"]                = makeSchema(Directive::ALIAS, Directive::Simple, 1, 1);
+	_registry["index"]                = makeSchema(Directive::INDEX, Directive::Simple, 0, ULONG_MAX);
+	_registry["autoindex"]            = makeSchema(Directive::AUTOINDEX, Directive::Simple, 1, 1);
+	_registry["allow_methods"]        = makeSchema(Directive::ALLOW_METHODS, Directive::Simple, 1, ULONG_MAX);
+	_registry["client_max_body_size"] = makeSchema(Directive::CLIENT_MAX_BODY_SIZE, Directive::Simple, 1, 1);
+	_registry["cgi_pass"]             = makeSchema(Directive::CGI_PASS, Directive::Simple, 2, 2);
+	_registry["status"]               = makeSchema(Directive::STATUS, Directive::Simple, 2, ULONG_MAX);
+	_registry["redirect"]             = makeSchema(Directive::REDIRECT, Directive::Simple, 2, 2);
+	_registry["upload_enable"]        = makeSchema(Directive::UPLOAD_ENABLE, Directive::Simple, 1, 1);
+	_registry["upload_store"]         = makeSchema(Directive::UPLOAD_STORE, Directive::Simple, 1, 1);
+}
 
-	_registry["index"] = DirectiveSchemaBuilder().type(Directive::INDEX).kind(Directive::Simple).args(0, ULLONG_MAX)
-		.build();
+DirectiveSchema	DirectiveRegistry::makeSchema(Directive::Type type, Directive::Kind kind,
+		std::size_t min_args, std::size_t max_args,
+		std::size_t allowed, std::size_t required) {
+	DirectiveSchema s;
 
-	_registry["autoindex"] = DirectiveSchemaBuilder().type(Directive::AUTOINDEX).kind(Directive::Simple).args(1, 1)
-		.build();
-
-	_registry["allow_methods"] = DirectiveSchemaBuilder().type(Directive::ALLOW_METHODS).kind(Directive::Simple).args(0, ULLONG_MAX)
-		.build();
-
-	_registry["client_max_body_size"] = DirectiveSchemaBuilder().type(Directive::CLIENT_MAX_BODY_SIZE).kind(Directive::Simple).args(1, 1)
-		.build();
-
-	_registry["cgi_pass"] = DirectiveSchemaBuilder().type(Directive::CGI_PASS).kind(Directive::Simple).args(2, 2)
-		.build();
-
-	_registry["status"] = DirectiveSchemaBuilder().type(Directive::STATUS).kind(Directive::Simple).args(2, ULLONG_MAX)
-		.build();
-
-	_registry["redirect"] = DirectiveSchemaBuilder().type(Directive::REDIRECT).kind(Directive::Simple).args(2, 2)
-		.build();
-
-	_registry["upload_enable"] = DirectiveSchemaBuilder().type(Directive::UPLOAD_ENABLE).kind(Directive::Simple).args(1, 1)
-		.build();
-
-	_registry["upload_store"] = DirectiveSchemaBuilder().type(Directive::UPLOAD_STORE).kind(Directive::Simple).args(1, 1)
-		.build();
-
-    _registry["root"] = DirectiveSchemaBuilder().type(Directive::ROOT).kind(Directive::Simple)
-		.build();
+	s.type = type;
+	s.kind = kind;
+	s.min_args = min_args;
+	s.max_args = max_args;
+	s.allowed = allowed;
+	s.required = required;
+	return s;
 }
 
 const DirectiveSchema*	DirectiveRegistry::lookupByName(const std::string& name) const {

@@ -8,9 +8,27 @@
 class Builder
 {
 	private:
-
 		Builder(const Builder& other);
 		const Builder& operator=(const Builder& other);
+
+		static bool	isValidIPv4(const std::string& str);
+		static bool	toOnOff(const Directive* directive);
+
+		ServerConfig	buildServer(const Directive* directive);
+		RouteConfig		buildRoute(const Directive* directive);
+
+		void	applyListen(ServerConfig& server, const Directive* directive);
+		void	applyClientMaxBodySize(ServerConfig& server, const Directive* directive);
+		void	applyErrorBlock(ServerConfig& server, const Directive* directive);
+
+		void	applyAlias(RouteConfig& route, const Directive* directive);
+		void	applyIndex(RouteConfig& route, const Directive* directive);
+		void	applyAutoindex(RouteConfig& route, const Directive* directive);
+		void	applyAllowMethods(RouteConfig& route, const Directive* directive);
+		void	applyRedirect(RouteConfig& route, const Directive* directive);
+		void	applyCgiPass(RouteConfig& route, const Directive* directive);
+		void	applyUploadEnable(RouteConfig& route, const Directive* directive);
+		void	applyUploadStore(RouteConfig& route, const Directive* directive);
 
 	public:
 		Builder();

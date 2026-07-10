@@ -1,45 +1,29 @@
 #include "Parser.hpp"
-#include "limits.h"
 #include "../../utils/ScopeGuard/ScopeGuard.hpp"
 
-Parser::Parser(std::istream& input, DirectiveRegistry& regisrty) : _tokenizer(input), _registry(regisrty) {}
+Parser::Parser(std::istream& input) : _tokenizer(input), _registry() {}
 
 Directive*	Parser::parse()  {
 	return this->parseRootDirective();
 }
 
-Directive* Parser::createRootDirective() const {
-    return new Directive(Directive::ROOT, 0, 0, 0, Directive::Root);
-}
-
-Directive*	Parser::createDirective(const Token& token) {
+const DirectiveSchema&	Parser::lookupSchema(const Token& token) const {
 	if (token.getType() != Token::WORD) {
 		throw ParserException("expected directive name, got " + Token::typeName(token.getType()), token.getLine());
 	}
 
-	std::map<std::string, Directive>::const_iterator it = _registry.find(token.getValue());
-	if (it == _registry.end()) {
+	const DirectiveSchema* schema = _registry.lookupByName(token.getValue());
+	if (schema == NULL) {
 		throw ParserException("unknown directive: " + token.getValue(), token.getLine());
 	}
-
-	return new Directive(it->second, token.getLine());
+	return *schema;
 }
 
 Directive::Kind Parser::classify(const Token& token) {
-	if (token.getType() != Token::WORD) {
-		throw ParserException("expected directive name, got " + Token::typeName(token.getType()), token.getLine());
-	}
-
-	std::map<std::string, Directive>::const_iterator it = _registry.find(token.getValue());
-	if (it == _registry.end()) {
-		throw ParserException("unknown directive: " + token.getValue(), token.getLine());
-	}
-
-	return it->second.getKind();
+	return lookupSchema(token).kind;
 }
 
-
-void	Parser::parseArguments(Directive* directive, Token::Type delim) {
+void	Parser::parseArguments(const DirectiveSchema& schema, Directive* directive, Token::Type delim) {
 	while (!_tokenizer.empty() && !_tokenizer.peek().isDelimeter()) {
 		directive->addArg(_tokenizer.next().getValue());
 	}
@@ -52,17 +36,25 @@ void	Parser::parseArguments(Directive* directive, Token::Type delim) {
 			" but got " + Token::typeName(token.getType()),
 			token.getLine());
 	}
+
+	if (!schema.allowsArgCount(directive->getArgs().size())) {
+		throw ParserException(
+			"'" + Directive::typeName(schema.type) + "' has invalid argument count",
+			directive->getLine());
+	}
 }
 
 
 Directive*	Parser::parseSimpleDirective() {
 	const Token& token = _tokenizer.next();
+	const DirectiveSchema& schema = lookupSchema(token);
 
-	ScopeGuard<Directive*>	directive(createDirective(token));
-	if (directive->getKind() != Directive::Simple) {
+	if (schema.kind != Directive::Simple) {
 		throw ParserException("'" + token.getValue() + "' is not a simple directive", token.getLine());
 	}
-	parseArguments(directive.get(), Token::SEMICOLON);
+
+	ScopeGuard<Directive*>	directive(new Directive(schema.type, schema.kind, token.getLine()));
+	parseArguments(schema, directive.get(), Token::SEMICOLON);
 
 	return directive.release();
 }
@@ -73,15 +65,22 @@ Directive*	Parser::parseDirective() {
 
 Directive*	Parser::parseBlockDirective() {
 	const Token& command = _tokenizer.next();
+	const DirectiveSchema& schema = lookupSchema(command);
 
-	ScopeGuard<Directive*>	directive(createDirective(command));
-	if (directive->getKind() != Directive::Block) {
+	if (schema.kind != Directive::Block) {
 		throw ParserException("'" + command.getValue() + "' is not a block directive", command.getLine());
 	}
 
-	parseArguments(directive.get(), Token::L_BRACE);
+	ScopeGuard<Directive*>	directive(new Directive(schema.type, schema.kind, command.getLine()));
+	parseArguments(schema, directive.get(), Token::L_BRACE);
+
+	std::size_t	seen = 0;
 	while (!_tokenizer.empty() && !_tokenizer.peek().isDelimeter()) {
 		ScopeGuard<Directive*>child(parseDirective());
+		if (!schema.allowsChild(child->getType())) {
+			throw ParserException("'" + Directive::typeName(child->getType()) + "' is not allowed inside '" + Directive::typeName(schema.type) + "'", child->getLine());
+		}
+		seen |= child->getType();
 		directive->addChild(child.get());
 		child.release();
 	}
@@ -95,6 +94,12 @@ Directive*	Parser::parseBlockDirective() {
 			delim.getLine());
 	}
 
+	if (!schema.hasRequiredChildren(seen)) {
+		throw ParserException(
+			"'" + Directive::typeName(schema.type) + "' is missing a required child directive",
+			directive->getLine());
+	}
+
 	return directive.release();
 }
 
@@ -104,10 +109,13 @@ Directive*	Parser::parseBlockDirective() {
 	arg       = WORD | STRING
 */
 Directive*	Parser::parseRootDirective() {
-	ScopeGuard<Directive*>	root(createRootDirective());
+	ScopeGuard<Directive*>	root(new Directive(Directive::ROOT, Directive::Root, 0));
 
-	while (!_tokenizer.empty()) {		
+	while (!_tokenizer.empty()) {
 		ScopeGuard<Directive*> child(parseBlockDirective());
+		if (child->getType() != Directive::SERVER) {
+			throw ParserException("'" + Directive::typeName(child->getType()) + "' is not allowed at top level", child->getLine());
+		}
 		root->addChild(child.get());
 		child.release();
 	}
@@ -115,7 +123,7 @@ Directive*	Parser::parseRootDirective() {
 	if (!root->hasChildren()) {
 		throw ParserException("empty configuration file", _tokenizer.peek().getLine());
 	}
-	
+
 	return root.release();
 }
 

@@ -5,6 +5,9 @@
 # include <string>
 # include <vector>
 
+/*	AST node produced by the Parser. Structural rules (arg counts,
+	allowed/required children) are enforced at parse time against the
+	DirectiveSchema, so the node only carries what later stages consume. */
 class Directive
 {
 	public:
@@ -30,9 +33,9 @@ class Directive
 		enum Kind { Unknown = 0, Block = 1, Root = 2, Simple = 3 };
 
 	private:
-		std::string			_name;
-		std::size_t			_line;
-		Kind				_kind;
+		Type		_type;
+		Kind		_kind;
+		std::size_t	_line;
 
 		std::vector<std::string>	_args;
 		std::vector<Directive*>		_children;
@@ -42,12 +45,13 @@ class Directive
 
 	public:
 		Directive();
-		Directive(const std::string name, std::size_t line, Directive::Kind kind);
+		Directive(Type type, Kind kind, std::size_t line);
 		Directive(const Directive& other);
+		Directive&	operator=(const Directive& other);
 
-		const std::string&				getName()		const;
-		Directive::Kind					getKind()		const;
-		std::size_t						getLine()		const;
+		Directive::Type	getType()	const;
+		Directive::Kind	getKind()	const;
+		std::size_t		getLine()	const;
 
 		const std::vector<std::string>&	getArgs()     const;
 		const std::vector<Directive*>&	getChildren() const;
@@ -56,6 +60,8 @@ class Directive
 
 		void	addArg(const std::string& arg);
 		void	addChild(Directive* child);
+
+		static std::string	typeName(Type type);
 
 		~Directive();
 	};

@@ -3,20 +3,18 @@
 
 
 # include <istream>
-# include <map>
 # include "../lexer/Tokenizer.hpp"
 # include "Directive.hpp"
-# include "../../utils/Exception/BaseException.hpp"
 # include "../directive/DirectiveRegistry.hpp"
+# include "../../utils/Exception/BaseException.hpp"
 
 class Parser
 {
     private:
 		Tokenizer			_tokenizer;
-		const DirectiveRegistry&	_registry;
-	
-		Directive*	createDirective(const Token& token);
-		Directive*	createRootDirective() const;
+		DirectiveRegistry	_registry;
+
+		const DirectiveSchema&	lookupSchema(const Token& token) const;
 
 		Directive::Kind	classify(const Token& token);
 
@@ -25,17 +23,17 @@ class Parser
 		Directive*		parseDirective();
 		Directive*		parseRootDirective();
 
-		void		parseArguments(Directive* directive, Token::Type delim);
-		
+		void		parseArguments(const DirectiveSchema& schema, Directive* directive, Token::Type delim);
+
 		Parser();
 		Parser& operator=(const Parser& other);
 		Parser(const Parser& other);
-    
+
 	public:
-		Parser(std::istream& input, DirectiveRegistry& registry);
+		Parser(std::istream& input);
 
 		Directive*	parse();
-        
+
 		~Parser();
 
 		class ParserException : public BaseException {

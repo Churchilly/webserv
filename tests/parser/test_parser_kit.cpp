@@ -117,6 +117,7 @@ static void parser_kit_accepts_quoted_string_arguments()
 
 	kit.source(
 		"server {\n"
+		"listen 8080;\n"
 		"route \"/path with spaces\" {\n"
 		"alias '/var/www/data';\n"
 		"}\n"
@@ -125,6 +126,7 @@ static void parser_kit_accepts_quoted_string_arguments()
 
 	ExpectedNode expected = root()
 		.child(server()
+			.child(listen().arg("8080"))
 			.child(route().arg("/path with spaces")
 				.child(alias().arg("/var/www/data"))));
 
@@ -155,6 +157,7 @@ static void parser_kit_parses_status_with_many_codes()
 
 	kit.source(
 		"server {\n"
+		"listen 8080;\n"
 		"error {\n"
 		"status 500 502 503 504 /errors/5xx.html;\n"
 		"}\n"
@@ -163,6 +166,7 @@ static void parser_kit_parses_status_with_many_codes()
 
 	ExpectedNode expected = root()
 		.child(server()
+			.child(listen().arg("8080"))
 			.child(error()
 				.child(status()
 					.arg("500").arg("502").arg("503").arg("504")
@@ -177,6 +181,7 @@ static void parser_kit_parses_redirect_and_cgi_pass()
 
 	kit.source(
 		"server {\n"
+		"listen 8080;\n"
 		"route /old {\n"
 		"redirect 301 /new;\n"
 		"}\n"
@@ -188,6 +193,7 @@ static void parser_kit_parses_redirect_and_cgi_pass()
 
 	ExpectedNode expected = root()
 		.child(server()
+			.child(listen().arg("8080"))
 			.child(route().arg("/old")
 				.child(redirect().arg("301").arg("/new")))
 			.child(route().arg("/scripts")
@@ -202,6 +208,7 @@ static void parser_kit_parses_multiple_error_status_entries()
 
 	kit.source(
 		"server {\n"
+		"listen 8080;\n"
 		"error {\n"
 		"status 404 /errors/404.html;\n"
 		"status 500 /errors/500.html;\n"
@@ -211,6 +218,7 @@ static void parser_kit_parses_multiple_error_status_entries()
 
 	ExpectedNode expected = root()
 		.child(server()
+			.child(listen().arg("8080"))
 			.child(error()
 				.child(status().arg("404").arg("/errors/404.html"))
 				.child(status().arg("500").arg("/errors/500.html"))));
@@ -303,6 +311,109 @@ static void parser_kit_preserves_line_numbers()
 	ASSERT_EQ(listenNode->getLine(), (std::size_t)8);
 }
 
+// ============================================================================
+// STRUCTURAL RULES (schema-driven, enforced at parse time)
+// ============================================================================
+
+static void parser_kit_rejects_empty_config()
+{
+	ParserTestKit kit;
+
+	kit.source("");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_server_without_listen()
+{
+	ParserTestKit kit;
+
+	kit.source("server { route /api { allow_methods GET; } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_error_block_without_status()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080; error { } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_server_inside_server()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080; server { listen 9090; } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_route_inside_route()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080; route /a { route /b { } } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_listen_inside_route()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080; route /a { listen 9090; } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_top_level_route()
+{
+	ParserTestKit kit;
+
+	kit.source("route /a { allow_methods GET; }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_listen_extra_args()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080 9090; }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_upload_enable_without_args()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080; route /a { upload_enable; } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_allow_methods_empty()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080; route /a { allow_methods; } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_route_without_path()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080; route { allow_methods GET; } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
 int main()
 {
 	std::cout << "=== Parser Test Kit ===\n";
@@ -320,5 +431,18 @@ int main()
 	RUN(parser_kit_parses_multiple_error_status_entries);
 	RUN(parser_kit_handles_tightly_packed_tokens);
 	RUN(parser_kit_parses_full_realistic_config);
+
+	// structural rules
+	RUN(parser_kit_rejects_empty_config);
+	RUN(parser_kit_rejects_server_without_listen);
+	RUN(parser_kit_rejects_error_block_without_status);
+	RUN(parser_kit_rejects_server_inside_server);
+	RUN(parser_kit_rejects_route_inside_route);
+	RUN(parser_kit_rejects_listen_inside_route);
+	RUN(parser_kit_rejects_top_level_route);
+	RUN(parser_kit_rejects_listen_extra_args);
+	RUN(parser_kit_rejects_upload_enable_without_args);
+	RUN(parser_kit_rejects_allow_methods_empty);
+	RUN(parser_kit_rejects_route_without_path);
 	return test_summary();
 }
