@@ -166,6 +166,25 @@ static void builder_kit_rejects_body_size_non_numeric()
 		Builder::BuilderException);
 }
 
+// ============================================================================
+// END TO END — file -> Parser -> Builder -> Config
+// ============================================================================
+
+static void config_kit_builds_from_default_conf()
+{
+	Config config = Config::fromFile("conf/default.conf");
+
+	ASSERT_EQ(config.getServers().size(), (std::size_t)1);
+	ASSERT_EQ(config.getServers()[0].getListens()[0].port, (std::size_t)8080);
+	ASSERT_EQ(config.getServers()[0].getRoutes().size(), (std::size_t)3);
+	ASSERT_TRUE(config.getServers()[0].findErrorPage(502).has());
+}
+
+static void config_kit_rejects_missing_file()
+{
+	ASSERT_THROW(Config::fromFile("conf/no_such_file.conf"), Config::ConfigException);
+}
+
 // ---- main ------------------------------------------------------------------
 
 int main()
@@ -188,6 +207,10 @@ int main()
 	RUN(builder_kit_rejects_status_non_numeric);
 	RUN(builder_kit_rejects_redirect_invalid_status);
 	RUN(builder_kit_rejects_body_size_non_numeric);
+
+	// end to end
+	RUN(config_kit_builds_from_default_conf);
+	RUN(config_kit_rejects_missing_file);
 
 	return test_summary();
 }

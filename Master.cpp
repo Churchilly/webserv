@@ -9,7 +9,7 @@
 std::vector<pid_t> Master::_worker_pids;
 
 Master::Master(const std::string& config_file)
-	: _config(config_file), _server(_config), _worker_count(4) {}
+	: _config(Config::fromFile(config_file)), _server(_config), _worker_count(4) {}
 
 Master::~Master(void) {}
 

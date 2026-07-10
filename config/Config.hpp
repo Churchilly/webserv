@@ -3,6 +3,7 @@
 
 # include <vector>
 # include "ServerConfig.hpp"
+# include "../utils/Exception/BaseException.hpp"
 
 class Config
 {
@@ -11,14 +12,22 @@ class Config
 
 	public:
 		Config();
-		Config(const std::string conf); // implementation needed
 		Config(const Config& other);
 		Config& operator=(const Config& other);
+
+		static Config	fromFile(const std::string& path);
 
 		const std::vector<ServerConfig>& getServers() const;
 		void addServer(const ServerConfig& server);
 
 		~Config();
+
+		class ConfigException : public BaseException {
+			public:
+				ConfigException(const std::string& msg, std::size_t line)
+					: BaseException(msg, line) {}
+				~ConfigException() throw() {}
+		};
 };
 
 #endif

@@ -133,6 +133,28 @@ static void parser_kit_accepts_quoted_string_arguments()
 	ASSERT_TRUE(kit.expectTree(expected));
 }
 
+static void parser_kit_handles_indented_lines()
+{
+	ParserTestKit kit;
+
+	kit.source(
+		"server {\n"
+		"\tlisten 8080;\n"
+		"    route /api {\n"
+		"\t\tallow_methods GET;\n"
+		"    }\n"
+		"}\n"
+	);
+
+	ExpectedNode expected = root()
+		.child(server()
+			.child(listen().arg("8080"))
+			.child(route().arg("/api")
+				.child(allowMethods().arg("GET"))));
+
+	ASSERT_TRUE(kit.expectTree(expected));
+}
+
 static void parser_kit_ignores_comments()
 {
 	ParserTestKit kit;
@@ -425,6 +447,7 @@ int main()
 	RUN(parser_kit_parses_multiple_servers);
 	RUN(parser_kit_parses_all_simple_directives_in_route);
 	RUN(parser_kit_accepts_quoted_string_arguments);
+	RUN(parser_kit_handles_indented_lines);
 	RUN(parser_kit_ignores_comments);
 	RUN(parser_kit_parses_status_with_many_codes);
 	RUN(parser_kit_parses_redirect_and_cgi_pass);

@@ -41,7 +41,7 @@ Tokenizer::LexHandler 	Tokenizer::getNextState(char c) const {
 void	Tokenizer::tokenizeLine(const std::string& line) {
 	Tokenizer::LexHandler handler = NULL;
 
-	for  (std::size_t index = 0; index < line.size(); index = skipWhitespace(line, index)) {
+	for  (std::size_t index = skipWhitespace(line, 0); index < line.size(); index = skipWhitespace(line, index)) {
 		handler = getNextState(line[index]);
 		if (handler == NULL) {
 			break ;
