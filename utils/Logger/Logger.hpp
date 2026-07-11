@@ -2,9 +2,10 @@
 # define LOGGER_HPP
 
 # include <string>
-# include <sstream>
+# include <fstream>
 
-class Logger {
+class Logger
+{
 	public:
 		enum Level { DEBUG, INFO, WARN, ERROR };
 
@@ -14,13 +15,22 @@ class Logger {
 		static void error(const std::string& msg);
 
 		static void setLevel(Level level);
+        
+		static void init(const std::string& access_file, const std::string& error_file);
+		static void reopen(void);
+		static void close(void);
 
 	private:
 		static Level _level;
+        
+		static std::string   _access_file_path;
+		static std::string   _error_file_path;
+		static std::ofstream _access_stream;
+		static std::ofstream _error_stream;
 
-		static void        log(Level level, const std::string& msg);
-		static const char* levelStr(Level level);
-		static std::string timestamp();
+		static void         log(Level level, const std::string& msg);
+		static const char*  levelStr(Level level);
+		static std::string  timestamp();
 
 		Logger();
 		Logger(const Logger&);

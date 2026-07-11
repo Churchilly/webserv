@@ -1,5 +1,6 @@
 #include "Master.hpp"
 #include "Signal.hpp"
+#include "Logger.hpp"
 #include <iostream>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -63,16 +64,18 @@ void Master::spawnWorkers(void)
 
 void Master::run(void)
 {
+	// we can get the log file path from config like nginx its up to u
+	Logger::init("logs/access.log", "logs/error.log"); 
 	_server.initSockets();
 	std::cout << "[Master] Started. PID: " << getpid() << std::endl;
 	Signal::initMaster();
 	spawnWorkers();
 	int status;
-	while (!Signal::checkShutdown() && !Signal::checkGracefulShutdown())
+	while (!Signal::checkShutdown())
 	{
 		pid_t dead_pid = waitpid(-1, &status, WNOHANG); 
 
-		if (dead_pid > 0 && !Signal::checkShutdown() && !Signal::checkGracefulShutdown())
+		if (dead_pid > 0 && !Signal::checkShutdown())
 		{
 			std::cerr << "[Master] Alert: Worker PID " << dead_pid << " died unexpectedly!" << std::endl;
 			removeWorkerPid(dead_pid);

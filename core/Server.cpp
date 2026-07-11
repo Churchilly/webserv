@@ -95,7 +95,7 @@ void Server::up()
     const int MAX_EVENTS = 1024;
     struct epoll_event events[MAX_EVENTS];
 
-    while (!Signal::checkShutdown() && !Signal::checkGracefulShutdown())
+    while (!Signal::checkShutdown())
     {
         int n = epoll_wait(_epoll_fd, events, MAX_EVENTS, -1);
         

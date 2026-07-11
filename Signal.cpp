@@ -1,15 +1,12 @@
 #include "Signal.hpp"
 
-volatile sig_atomic_t Signal::fast_shutdown = 0;
-volatile sig_atomic_t Signal::graceful_shutdown = 0;
+volatile sig_atomic_t Signal::shutdown = 0;
 volatile sig_atomic_t Signal::reopen_log_files = 0;
 
 void Signal::handlerWorker(int sig)
 {
-	if (sig == SIGTERM || sig == SIGINT)
-		fast_shutdown = 1;
-	else if (sig == SIGQUIT)
-		graceful_shutdown = 1;
+	if (sig == SIGTERM || sig == SIGINT || sig == SIGQUIT)
+		shutdown = 1;
 	else if (sig == SIGUSR1)
 		reopen_log_files = 1;
 }
@@ -25,10 +22,8 @@ void Signal::initWorker(void)
 #include <iostream>
 void Signal::handlerMaster(int sig)
 {
-	if (sig == SIGTERM || sig == SIGINT)
-		fast_shutdown = 1;
-	else if (sig == SIGQUIT)
-		graceful_shutdown = 1;
+	if (sig == SIGTERM || sig == SIGINT || sig == SIGQUIT)
+		shutdown = 1;
 	else if (sig == SIGUSR1)
 		reopen_log_files = 1;
 
@@ -45,9 +40,7 @@ void Signal::initMaster(void)
 }
 
 
-bool Signal::checkShutdown(void) { return fast_shutdown != 0; }
-
-bool Signal::checkGracefulShutdown(void) { return graceful_shutdown != 0; }
+bool Signal::checkShutdown(void) { return shutdown != 0; }
 
 bool Signal::checkReopenLogFiles(void) { return reopen_log_files != 0; }
 

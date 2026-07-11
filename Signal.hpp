@@ -14,14 +14,17 @@ work still until clients quit.
 USR1	re-opening log files
 USR2	upgrading an executable file
 WINCH	graceful shutdown of worker processes -> cant since we cant havnt any worker [fork]
+
+what i do:
+handling TERM INT AND QUIT for shutdown (clean)
+i dont know 
 */
 # include "Master.hpp"
 
 class Signal
 {
 private:
-	static volatile sig_atomic_t	fast_shutdown; // term, int
-	static volatile sig_atomic_t	graceful_shutdown; // quit
+	static volatile sig_atomic_t	shutdown; // term, int
 	static volatile sig_atomic_t	reopen_log_files; // usr1
 
 	Signal(void);
@@ -37,7 +40,6 @@ public:
 
 	// checkers-getters
 	static bool	checkShutdown();
-	static bool	checkGracefulShutdown();
 	static bool	checkReopenLogFiles();
 	// reset flag
 	static void	resetReopenLogFiles();

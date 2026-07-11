@@ -33,3 +33,6 @@ https://github.com/aolarchive/ribs2
 -->(std::vector<std::string> _server_names;)
 --> virtual hosting syntax: https://github.com/Churchilly/INCEPTION-FT/blob/main/srcs/services/nginx/conf/default.conf
 - Config(const std::string conf); // implementation needed
+- we can get the log file path from conf like nginx do. its up to u
+-- > check Master::run first line
+-- > check revized logger implementation
