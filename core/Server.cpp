@@ -105,7 +105,7 @@ void Server::up()
 			Logger::reopen();
 			Signal::resetReopenLogFiles();
 		}
-        int n = epoll_wait(_epoll_fd, events, MAX_EVENTS, -1);
+        int n = epoll_wait(_epoll_fd, events, MAX_EVENTS, 1000);
         
         if (n == -1)
         {
@@ -147,6 +147,7 @@ void Server::up()
 				}
             }
         }
+
     }
 }
 

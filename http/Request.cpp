@@ -7,6 +7,7 @@
 #include <cerrno>
 #include <fcntl.h>
 #include <unistd.h>
+#include <sstream>
 
 using HTTP::Request;
 
@@ -47,13 +48,23 @@ void	Request::openBodyFile(void)
 {
 	if (body_on_disk)
 		return;
+	// mkstemp clone
+	static unsigned int file_counter = 0;
+	std::stringstream ss;
+	bool file_created = false;
+	while (!file_created)
+	{
+		ss.str("");
+		ss.clear();
+		ss << "/tmp/webserv-body-" << file_counter++;
+		body_file_path = ss.str();
+		body_fd = open(body_file_path.c_str(), O_CREAT | O_RDWR | O_EXCL, 0600);
+		if (body_fd != -1)
+			file_created = true;
+		else if (errno != EEXIST)
+            throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+    }
 
-	char path_template[] = "/tmp/webserv-body-XXXXXX";
-	body_fd = mkstemp(path_template);
-	if (body_fd == -1)
-		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
-
-	body_file_path = path_template;
 	body_on_disk = true;
 	if (!body.empty())
 	{

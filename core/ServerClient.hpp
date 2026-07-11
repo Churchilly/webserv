@@ -29,9 +29,7 @@ public:
 	bool	readData(void);   // calls recv()
 	bool	writeResponse(void); // calls send()
     
-	bool	isTimeout(long current_time, long limit_sec) const;
 	void	assignConfig(const std::vector<const ServerConfig*>& server_configs);
-	void	updateActivityTime(void);
 
 	int					getFd(void) const;
 	EventContext*		getContext(void);

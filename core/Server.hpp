@@ -38,7 +38,7 @@ public:
 	~Server(void);
     
 	// dont even thing to move this func's to contructor or destructor
-	int		initSockets(void);	
+	int		initSockets(void); // initialize all sockets that server's workers will use 	
 	void	initWorker(void);
 	void	up(void);
 	void	down(void);

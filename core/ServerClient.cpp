@@ -8,7 +8,6 @@ ServerClient::ServerClient(int fd) : _fd(fd), _response_sent(0), _active_config(
 {
 	_context.type = SOCKET_CLIENT;
 	_context.instance = this;
-	updateActivityTime();
 }
 
 ServerClient::~ServerClient(void)
@@ -27,7 +26,6 @@ void ServerClient::reset(int new_fd)
 	_response_sent = 0;
 	_active_config = NULL;
 	_request.clear(); 
-	updateActivityTime();
 }
 
 // true -> OK
@@ -43,7 +41,6 @@ bool ServerClient::readData(void)
 		if (errno == EAGAIN || errno == EWOULDBLOCK) return true;
 		else return false; 
 	}
-	updateActivityTime();
 	_request.parse(buffer, bytes_read);
 	return true;
 }
@@ -61,21 +58,8 @@ bool ServerClient::writeResponse(void)
 			return true;
 		return false;
 	}
-	updateActivityTime();
 	_response_sent += static_cast<std::size_t>(bytes_sent);
 	return true;
-}
-
-void ServerClient::updateActivityTime(void)
-{
-	struct timeval tv;
-	gettimeofday(&tv, NULL);
-	_last_activity_time = tv.tv_sec;
-}
-
-bool ServerClient::isTimeout(long current_time, long limit_sec) const
-{
-	return (current_time - _last_activity_time) > limit_sec;
 }
 
 void ServerClient::assignConfig(const std::vector<const ServerConfig*>& server_configs)
