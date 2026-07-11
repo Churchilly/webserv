@@ -1,5 +1,6 @@
 #include "Master.hpp"
 #include "Signal.hpp"
+#include "Server.hpp"
 #include "Logger.hpp"
 #include <iostream>
 #include <unistd.h>
@@ -25,13 +26,17 @@ void Master::runWorkerLoop(int worker_id)
 		_server.up();
 		_server.down();
 		std::cout << "  [Worker]" << " Shutting down gracefully. PID: " << worker_id << std::endl;
-		exit(0);
+		throw Server::WorkerExitException();
+	}
+	catch(const Server::WorkerExitException& e)
+	{
+		throw ;
 	}
 	catch(const std::exception& e)
 	{
 		std::cerr << "  [Worker] PID: "  << worker_id << " FATAL ERROR: " << e.what() << std::endl;
 		_server.down();
-		exit(1);
+		throw ;
 	}
 }
 
@@ -49,7 +54,7 @@ void Master::spawnWorkers(void)
 			int status;
     		std::cout << "[Master] Shutdown sequence initiated. Waiting for workers..." << std::endl;
 			while (waitpid(-1, &status, 0) > 0) {}
-            exit(1);
+			throw ;
         }
         else if (pid == 0)
         {

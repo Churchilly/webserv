@@ -30,6 +30,10 @@ int main(int argc, char **argv)
 		Master webserv(config_file);
 		webserv.run();
 	}
+	catch (const Server::WorkerExitException& e)
+	{
+		return (0);
+	}
 	catch(const std::exception& e)
 	{
 		std::cerr << "[Error] Webserv crashed: " << e.what() << std::endl;

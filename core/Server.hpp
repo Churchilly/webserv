@@ -42,6 +42,12 @@ public:
 	void	initWorker(void);
 	void	up(void);
 	void	down(void);
+	// since we cant use exit() i added an exception 
+	class WorkerExitException : public std::exception
+	{
+		public:
+			virtual const char *what() const throw() { return NULL; }
+	};
 };
 
 #endif
