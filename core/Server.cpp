@@ -99,6 +99,12 @@ void Server::up()
 
     while (!Signal::checkShutdown())
     {
+		if (Signal::checkReopenLogFiles())
+		{
+			std::cout << "[Worker] Binding to new log files..." << std::endl;
+			Logger::reopen();
+			Signal::resetReopenLogFiles();
+		}
         int n = epoll_wait(_epoll_fd, events, MAX_EVENTS, -1);
         
         if (n == -1)

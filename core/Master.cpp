@@ -72,7 +72,7 @@ void Master::run(void)
 	int status;
 	while (!Signal::checkShutdown())
 	{
-		pid_t dead_pid = waitpid(-1, &status, WNOHANG); 
+		pid_t dead_pid = waitpid(-1, &status, 0);
 
 		if (dead_pid > 0 && !Signal::checkShutdown())
 		{
@@ -86,6 +86,13 @@ void Master::run(void)
 				_worker_pids.push_back(new_pid);
 			else // for this one im not sure test with low resource !!
 				std::cerr << "[Master] CRITICAL: Failed to spawn replacement worker! (System low on resources?)" << std::endl;
+		}
+		if (Signal::checkReopenLogFiles())
+		{
+			std::cout << "[Master] Reopening log files..." << std::endl;
+			Logger::reopen();
+			forwardSignalToWorkers(SIGUSR1);
+			Signal::resetReopenLogFiles();
 		}
     }
     std::cout << "[Master] Shutdown sequence initiated. Waiting for workers..." << std::endl;
