@@ -20,15 +20,15 @@ void Master::runWorkerLoop(int worker_id)
 	{
 		Signal::initWorker(); 
 		_server.initWorker();
-		std::cout << "  [Worker " << worker_id << "] Started. PID: " << getpid() << std::endl;
+		std::cout << "  [Worker]" << " Started. PID: " << worker_id << std::endl;
 		_server.up();
 		_server.down();
-		std::cout << "  [Worker " << worker_id << "] Shutting down gracefully." << std::endl;
+		std::cout << "  [Worker]" << " Shutting down gracefully. PID: " << worker_id << std::endl;
 		exit(0);
 	}
 	catch(const std::exception& e)
 	{
-		std::cerr << "  [Worker " << worker_id << "] FATAL ERROR: " << e.what() << std::endl;
+		std::cerr << "  [Worker] PID: "  << worker_id << " FATAL ERROR: " << e.what() << std::endl;
 		_server.down();
 		exit(1);
 	}
@@ -52,7 +52,7 @@ void Master::spawnWorkers(void)
         }
         else if (pid == 0)
         {
-            runWorkerLoop(i);
+            runWorkerLoop(getpid());
         }
         else
         {
@@ -70,8 +70,8 @@ void Master::run(void)
 	int status;
 	while (!Signal::checkShutdown() && !Signal::checkGracefulShutdown())
 	{
-		pid_t dead_pid = waitpid(-1, &status, 0); 
-        
+		pid_t dead_pid = waitpid(-1, &status, WNOHANG); 
+
 		if (dead_pid > 0 && !Signal::checkShutdown() && !Signal::checkGracefulShutdown())
 		{
 			std::cerr << "[Master] Alert: Worker PID " << dead_pid << " died unexpectedly!" << std::endl;
@@ -79,7 +79,7 @@ void Master::run(void)
 			std::cout << "[Master] Spawning replacement worker..." << std::endl;
 			pid_t new_pid = fork();
 			if (new_pid == 0)
-				runWorkerLoop(99);
+				runWorkerLoop(getpid());
 			else if (new_pid > 0)
 				_worker_pids.push_back(new_pid);
 			else // for this one im not sure test with low resource !!
@@ -87,6 +87,7 @@ void Master::run(void)
 		}
     }
     std::cout << "[Master] Shutdown sequence initiated. Waiting for workers..." << std::endl;
+	forwardSignalToWorkers(2);
     while (waitpid(-1, &status, 0) > 0) {}
     std::cout << "[Master] All processes terminated. Goodbye." << std::endl;
 }

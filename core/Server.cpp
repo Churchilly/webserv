@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include "Signal.hpp"
 #include <iostream>
 #include <cerrno>
 #include <unistd.h>
@@ -94,7 +95,7 @@ void Server::up()
     const int MAX_EVENTS = 1024;
     struct epoll_event events[MAX_EVENTS];
 
-    while (true)
+    while (!Signal::checkShutdown() && !Signal::checkGracefulShutdown())
     {
         int n = epoll_wait(_epoll_fd, events, MAX_EVENTS, -1);
         

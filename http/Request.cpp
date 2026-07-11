@@ -495,7 +495,6 @@ int Request::parseChunkedBody(void)
                 if (input_size == 0) 
                     return 1;
 
-                std::size_t take = 0;
                 while (needed > 0 && !input_chunks.empty())
                 {
                     HTTP::RequestInputChunk& chunk = input_chunks.front();

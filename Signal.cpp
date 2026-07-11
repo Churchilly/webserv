@@ -22,7 +22,7 @@ void Signal::initWorker(void)
 	std::signal(SIGUSR1, handlerWorker);
 	std::signal(SIGPIPE, SIG_IGN);
 }
-
+#include <iostream>
 void Signal::handlerMaster(int sig)
 {
 	if (sig == SIGTERM || sig == SIGINT)

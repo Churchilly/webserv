@@ -37,7 +37,7 @@ public:
 	EventContext*		getContext(void);
 	HTTP::Request&		getRequest(void);
 	const std::string&	getResponseBuf(void) const;
-	const std::size_t	getResponseSent(void) const;
+	std::size_t	getResponseSent(void) const;
 	void				setResponse(const std::string& response);
 };
 

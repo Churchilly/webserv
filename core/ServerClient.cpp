@@ -100,7 +100,7 @@ HTTP::Request& ServerClient::getRequest(void) { return _request; }
 
 const std::string& ServerClient::getResponseBuf(void) const { return _response_buf; }
 
-const std::size_t ServerClient::getResponseSent(void) const { return _response_sent; }
+std::size_t ServerClient::getResponseSent(void) const { return _response_sent; }
 
 void ServerClient::setResponse(const std::string& response)
 {
