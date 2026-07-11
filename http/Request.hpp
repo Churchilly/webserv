@@ -47,6 +47,8 @@
 # include <utility>
 # include <cstddef>
 
+#include <iostream> // delete this after debug!
+
 namespace HTTP
 {
 	struct RequestInputChunk
@@ -161,7 +163,34 @@ namespace HTTP
 		bool isComplete(void) const;
 
 		void	clear();
+
+		void debugDump() const
+		{
+			std::cout << "\n=== [DEBUG] HTTP REQUEST DUMP ===" << std::endl;
+			//Request Line
+			std::cout << "Method  : " << (method.empty() ? "N/A" : method) << std::endl;
+			std::cout << "URI     : " << (uri.empty() ? "N/A" : uri) << std::endl;
+			std::cout << "Path    : " << (path.empty() ? "N/A" : path) << std::endl;
+			std::cout << "Query   : " << (query.empty() ? "N/A" : query) << std::endl;
+			std::cout << "Version : " << (version.empty() ? "N/A" : version) << std::endl;
+			// Headers
+			std::cout << "Headers (" << header_count << "):" << std::endl;
+			for (std::size_t i = 0; i < headers.size(); ++i)
+				std::cout << "  [" << headers[i].first << "] : [" << headers[i].second << "]" << std::endl;
+			// Body State
+			std::cout << "Body Type    : " << (state == PARSE_CHUNKED_BODY || chunk_state != CHUNK_SIZE ? "Chunked" : "Content-Length") << std::endl;
+			std::cout << "Body Loc     : " << (body_on_disk ? "Disk File" : "Memory") << std::endl;
+			std::cout << "Body Expected: " << body_expected << " bytes" << std::endl;
+			std::cout << "Body Received: " << body_received << " bytes" << std::endl;
+			if (!body_on_disk && !body.empty() && body_received < 1024)
+				std::cout << "Body Preview :\n" << body << std::endl;
+			else if (body_on_disk)
+				std::cout << "Body File    : " << body_file_path << " (FD: " << body_fd << ")" << std::endl;
+			std::cout << "=================================\n" << std::endl;
+		}
 	};
 }
+
+
 
 #endif

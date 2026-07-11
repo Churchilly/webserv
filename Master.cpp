@@ -64,7 +64,6 @@ void Master::spawnWorkers(void)
 
 void Master::run(void)
 {
-	// we can get the log file path from config like nginx its up to u
 	Logger::init("logs/access.log", "logs/error.log"); 
 	_server.initSockets();
 	std::cout << "[Master] Started. PID: " << getpid() << std::endl;

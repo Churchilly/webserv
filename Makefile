@@ -58,8 +58,9 @@ OBJ             = $(patsubst %.cpp,$(OBJDIR)/%.o,$(SRC))
 DEP             = $(OBJ:.o=.d)
 
 all: $(NAME)
-
 $(NAME): $(OBJ)
+	@mkdir -p logs
+	@chmod 755 logs
 	$(CXX) $(CXXFLAGS) $(OBJ) -o $(NAME)
 
 $(OBJDIR)/%.o: %.cpp $(INCLUDES)
@@ -72,6 +73,7 @@ clean:
 	rm -rf $(OBJDIR)
 
 fclean: clean
+	@rm -rf logs
 	rm -f $(NAME)
 
 re: fclean all

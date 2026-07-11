@@ -1,5 +1,7 @@
 #include "Server.hpp"
 #include "Signal.hpp"
+#include "Status.hpp"
+#include "Logger.hpp"
 #include <iostream>
 #include <cerrno>
 #include <unistd.h>
@@ -104,7 +106,7 @@ void Server::up()
             if (errno == EINTR)
                 continue;
             else
-                throw std::runtime_error("epoll_wait failed");
+                throw std::runtime_error("epoll_wait failed"); // this kills the worker
         }
 
         for (int i = 0; i < n; i++)
@@ -118,16 +120,25 @@ void Server::up()
             }
             else if (ctx->type == SOCKET_CLIENT)
             {
-                ServerClient* client = static_cast<ServerClient*>(ctx->instance);
-                
-                if (events[i].events & EPOLLIN)
-                    handleClientRead(client);
-                
-                if (events[i].events & EPOLLOUT)
-                    handleClientWrite(client);
-                    
-                if (events[i].events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP))
-                    disconnectClient(client);
+				ServerClient* client = static_cast<ServerClient*>(ctx->instance);
+				try
+				{
+					if (events[i].events & EPOLLIN)
+					    handleClientRead(client);
+
+					if (events[i].events & EPOLLOUT)
+					    handleClientWrite(client);
+
+					if (events[i].events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP))
+					    disconnectClient(client);
+				}
+				catch(const HTTP::Exception& e)
+				{
+					std::stringstream rerr;
+					rerr << "HTTP/1.1 " << e.what() << " Error\r\n\r\n";
+					send(client->getFd(), rerr.str().c_str(), rerr.str().length(), 0);
+					disconnectClient(client);
+				}
             }
         }
     }
@@ -198,11 +209,27 @@ void Server::handleClientRead(ServerClient* client)
 
 	if (client->getRequest().isComplete())
 	{
-        ServerListener* listener = static_cast<ServerListener*>(client->getContext()->instance);
-        client->assignConfig(listener->getServerConfigs());
+		//ServerListener* listener = static_cast<ServerListener*>(client->getContext()->instance);
+		//client->assignConfig(listener->getServerConfigs());
 
         // 2. TODO: call HTTP::Response and return a response
-        modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
+		// -- DUMMY RESPONSE START (delete this part)
+		client->getRequest().debugDump();
+		std::string dummy_body = "<html><body><h1>Request Parsed Successfully!</h1></body></html>";
+		std::stringstream dummy_response;
+		dummy_response << "HTTP/1.1 200 OK\r\n"
+		<< "Server: Webserv/1.0\r\n"
+		<< "Content-Type: text/html\r\n"
+		<< "Content-Length: " << dummy_body.length() << "\r\n"
+		<< "Connection: close\r\n"
+		<< "\r\n"
+		<< dummy_body;
+		ssize_t sent_bytes = send(client->getFd(), dummy_response.str().c_str(), dummy_response.str().length(), 0);
+		if (sent_bytes < 0)
+			Logger::error("Dummy response send failed.");
+		disconnectClient(client);
+		// -- DUMMY RESPOINSE END
+    	// modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
     }
 }
 

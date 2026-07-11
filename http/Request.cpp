@@ -675,3 +675,4 @@ void Request::clear(void)
 	current_chunk_size = 0;
 	current_chunk_bytes_read = 0;
 }
+
