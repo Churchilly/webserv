@@ -32,6 +32,7 @@ class ServerConfig
 		std::size_t									getClientMaxBodySize() const;
 
 		Optional<std::string>						findErrorPage(int status) const;
+		const RouteConfig							*matchRoute(const std::string& uri) const;
 
 		void	addListen(const Listen& listen);
 		void	addRoute(const RouteConfig& route);

@@ -4,7 +4,7 @@
 #include <cerrno>
 #include <iostream>
 
-ServerClient::ServerClient(int fd) : _fd(fd), _response_sent(0), _active_config(NULL)
+ServerClient::ServerClient(int fd) : _fd(fd), _active_config(NULL)
 {
 	_context.type = SOCKET_CLIENT;
 	_context.instance = this;
@@ -19,13 +19,18 @@ ServerClient::~ServerClient(void)
 	}
 }
 
+void ServerClient::resetKeepAlive()
+{
+	_active_config = NULL;
+	_request.clear();
+	_response.clear();
+}
 void ServerClient::reset(int new_fd)
 {
 	_fd = new_fd;
-	_response_buf.clear();
-	_response_sent = 0;
 	_active_config = NULL;
 	_request.clear(); 
+	_response.clear(); 
 }
 
 // true -> OK
@@ -47,18 +52,17 @@ bool ServerClient::readData(void)
 
 bool ServerClient::writeResponse(void)
 {
-	if (_response_sent >= _response_buf.length()) return true; 
+	const std::string &chunk = _response.getNextChunk();
+	if (chunk.empty()) return (true);
 
-	ssize_t bytes_sent = send(_fd, _response_buf.c_str() + _response_sent,
-				_response_buf.length() - _response_sent, 0);
-
+	ssize_t bytes_sent = send(_fd, chunk.c_str(), chunk.length(), 0);
 	if (bytes_sent <= 0)
 	{
 		if (bytes_sent < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
 			return true;
 		return false;
 	}
-	_response_sent += static_cast<std::size_t>(bytes_sent);
+	_response.updateBytesSent(static_cast<std::size_t>(bytes_sent));
 	return true;
 }
 
@@ -77,17 +81,8 @@ void ServerClient::assignConfig(const std::vector<const ServerConfig*>& server_c
 }
 
 int ServerClient::getFd(void) const { return _fd; }
-
-EventContext* ServerClient::getContext(void) { return (&_context); }
-
 HTTP::Request& ServerClient::getRequest(void) { return _request; }
+HTTP::Response& ServerClient::getResponse(void) { return _response; }
+const ServerConfig* ServerClient::getActiveConfig(void) { return _active_config; }
+EventContext* ServerClient::getContext(void) { return &_context; }
 
-const std::string& ServerClient::getResponseBuf(void) const { return _response_buf; }
-
-std::size_t ServerClient::getResponseSent(void) const { return _response_sent; }
-
-void ServerClient::setResponse(const std::string& response)
-{
-    _response_buf = response;
-    _response_sent = 0;
-}

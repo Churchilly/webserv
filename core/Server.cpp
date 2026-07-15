@@ -129,21 +129,25 @@ void Server::up()
 				ServerClient* client = static_cast<ServerClient*>(ctx->instance);
 				try
 				{
+					std::cout << "1" << std::endl;
 					if (events[i].events & EPOLLIN)
 					    handleClientRead(client);
-
+					std::cout << "2" << std::endl;
 					if (events[i].events & EPOLLOUT)
 					    handleClientWrite(client);
-
+					std::cout << "3" << std::endl;
 					if (events[i].events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP))
 					    disconnectClient(client);
 				}
 				catch(const HTTP::Exception& e)
 				{
-					std::stringstream rerr;
-					rerr << "HTTP/1.1 " << e.what() << " Error\r\n\r\n";
-					send(client->getFd(), rerr.str().c_str(), rerr.str().length(), 0);
-					disconnectClient(client);
+					Logger::warn("HTTP error: " + e.getCode() + std::string(" ") + e.what());
+					ServerListener* listener = static_cast<ServerListener*>(ctx->instance);
+					if (client->getResponse().isComplete())
+						// TODO after assign config finished change this line down here use the assign conf function!!
+						client->getResponse().init(&(client->getRequest()), listener->getServerConfigs()[0]);
+					client->getResponse().buildErrorResponse(e.getCode());
+					modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
 				}
             }
         }
@@ -186,7 +190,8 @@ void Server::handleNewConnection(ServerListener* listener)
 
 	ServerClient* client = _free_clients.back();
 	_free_clients.pop_back();
-	client->reset(client_fd); 
+	client->reset(client_fd);
+	client->assignConfig(listener->getServerConfigs());
 	_clients[client_fd] = client;
 	addToEpoll(client_fd, EPOLLIN, client->getContext());
 }
@@ -216,27 +221,11 @@ void Server::handleClientRead(ServerClient* client)
 
 	if (client->getRequest().isComplete())
 	{
-		//ServerListener* listener = static_cast<ServerListener*>(client->getContext()->instance);
-		//client->assignConfig(listener->getServerConfigs());
-
-        // 2. TODO: call HTTP::Response and return a response
-		// -- DUMMY RESPONSE START (delete this part)
-		client->getRequest().debugDump();
-		std::string dummy_body = "<html><body><h1>Request Parsed Successfully!</h1></body></html>";
-		std::stringstream dummy_response;
-		dummy_response << "HTTP/1.1 200 OK\r\n"
-		<< "Server: Webserv/1.0\r\n"
-		<< "Content-Type: text/html\r\n"
-		<< "Content-Length: " << dummy_body.length() << "\r\n"
-		<< "Connection: close\r\n"
-		<< "\r\n"
-		<< dummy_body;
-		ssize_t sent_bytes = send(client->getFd(), dummy_response.str().c_str(), dummy_response.str().length(), 0);
-		if (sent_bytes < 0)
-			Logger::error("Dummy response send failed.");
-		disconnectClient(client);
-		// -- DUMMY RESPOINSE END
-    	// modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
+		// TODO: make client->assignConfig();
+		client->getResponse().init(&(client->getRequest()), client->getActiveConfig());
+		client->getResponse().process();
+		if (client->getResponse().isReadyToSend())
+			modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
     }
 }
 
@@ -247,6 +236,14 @@ void Server::handleClientWrite(ServerClient* client)
 		disconnectClient(client);
 		return;
 	}
-	if (client->getResponseBuf().length() == client->getResponseSent())
-		disconnectClient(client);
+	if (client->getResponse().isComplete())
+	{
+		if (client->getResponse().shouldCloseConnection())
+			disconnectClient(client);
+		else
+		{
+			client->resetKeepAlive();
+			modifyEpoll(client->getFd(), EPOLLIN, client->getContext());
+		}
+	}
 }

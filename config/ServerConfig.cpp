@@ -4,7 +4,7 @@ ServerConfig::ServerConfig() :
 	_listens(),
 	_routes(),
 	_errorPages(),
-	_clientMaxBodySize(100000) {}
+	_clientMaxBodySize(10000000) {}
 
 ServerConfig::ServerConfig(const ServerConfig& other) :
 	_listens(other._listens),
@@ -32,6 +32,23 @@ std::size_t ServerConfig::getClientMaxBodySize() const { return _clientMaxBodySi
 Optional<std::string> ServerConfig::findErrorPage(int status) const {
 	std::map<int, std::string>::const_iterator it = _errorPages.find(status);
 	return (it == _errorPages.end()) ? Optional<std::string>() : Optional<std::string>(it->second);
+}
+
+const RouteConfig* ServerConfig::matchRoute(const std::string& uri) const 
+{
+	const RouteConfig* best_match = NULL;
+	size_t longest_match_len = 0;
+
+	for (std::vector<RouteConfig>::const_iterator it = _routes.begin(); it != _routes.end(); ++it) 
+	{
+		size_t match_len = it->matchRouteLength(uri); 
+		if (match_len > longest_match_len) 
+		{
+			longest_match_len = match_len;
+			best_match = &(*it);
+		}
+	}
+	return best_match;
 }
 
 void	ServerConfig::addListen(const Listen& listen) { _listens.push_back(listen); }

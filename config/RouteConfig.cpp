@@ -65,9 +65,24 @@ Optional<std::string> RouteConfig::findCgi(const std::string& extension) const {
 	return (it == _cgi.end()) ? Optional<std::string>() : Optional<std::string>(it->second);
 }
 
+size_t RouteConfig::matchRouteLength(const std::string& uri) const
+{
+	if (uri == _path) return _path.length();
+	if (uri.find(_path) == 0)
+	{
+		if (_path == "/") return 1;
+		if (_path[_path.length() - 1] == '/') return _path.length();
+		if (uri.length() > _path.length() && uri[_path.length()] == '/') return _path.length();
+	}
+	return 0;
+}
+
 bool	RouteConfig::isMethodAllowed(const std::string& method) const {
 	if (!_allowedMethods.has()) {
-		return method == "GET";
+		return (method == "GET"
+			|| method == "POST"
+			|| method == "DELETE"
+			|| method == "TRACE");
 	}
 	const std::vector<std::string>& m = _allowedMethods.get();
 	

@@ -242,16 +242,14 @@ int	Request::parseRequestLine(void)
 	state = PARSE_HEADERS;
 	return 0;
 }
-
+// TODO: Delete the methods that doesnt implemented!!
 void	Request::validateMethod(void)
 {
 	if (method == "GET" || method == "POST" || method == "DELETE")
 		return;
 	if (method == "PUT")
 		return;
-	if (method == "HEAD" || method == "OPTIONS")
-		return;
-	if (method == "TRACE")
+	if (method == "OPTIONS" || method == "TRACE")
 		return;
 	throw HTTP::Exception(HTTP::StatusCodes::METHOD_NOT_ALLOWED);
 }
@@ -627,11 +625,15 @@ void	Request::parse(const char *data, std::size_t size)
 // Getters
 const std::string& Request::getMethod(void) const { return method; }
 
+const std::string& Request::getUri(void) const { return uri; }
+
 const std::string& Request::getPath(void) const { return path; }
 
 const std::string& Request::getQuery(void) const { return query; }
 
 const std::string& Request::getVersion(void) const { return version; }
+
+const std::vector< std::pair<std::string, std::string> >& Request::getHeaders(void) const { return headers; }
 
 const std::string& Request::getHeader(const std::string &key) const
 {

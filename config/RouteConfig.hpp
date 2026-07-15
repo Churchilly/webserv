@@ -41,6 +41,7 @@ class RouteConfig
 		bool                                        getUploadEnable() const;
 
 		Optional<std::string>                       findCgi(const std::string& extension) const;
+		size_t										matchRouteLength(const std::string& uri) const;
 		bool                                        isMethodAllowed(const std::string& method) const;
 
 		void	setPath(const std::string& path);
