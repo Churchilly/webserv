@@ -20,6 +20,7 @@ class Builder
 		void	applyListen(ServerConfig& server, const Directive* directive);
 		void	applyClientMaxBodySize(ServerConfig& server, const Directive* directive);
 		void	applyErrorBlock(ServerConfig& server, const Directive* directive);
+		void	applyServerNames(ServerConfig& server, const Directive* directive);
 
 		void	applyAlias(RouteConfig& route, const Directive* directive);
 		void	applyIndex(RouteConfig& route, const Directive* directive);

@@ -4,7 +4,8 @@
 DirectiveRegistry::DirectiveRegistry() {
 
 	_registry["server"] = makeSchema(Directive::SERVER, Directive::Block, 0, 0,
-		Directive::LISTEN | Directive::ROUTE | Directive::ERROR_BLOCK | Directive::CLIENT_MAX_BODY_SIZE,
+		Directive::LISTEN | Directive::ROUTE | Directive::ERROR_BLOCK | Directive::CLIENT_MAX_BODY_SIZE |
+		Directive::SERVER_NAME,
 		Directive::LISTEN);
 
 	_registry["route"] = makeSchema(Directive::ROUTE, Directive::Block, 1, 1,
@@ -25,6 +26,7 @@ DirectiveRegistry::DirectiveRegistry() {
 	_registry["redirect"]             = makeSchema(Directive::REDIRECT, Directive::Simple, 2, 2);
 	_registry["upload_enable"]        = makeSchema(Directive::UPLOAD_ENABLE, Directive::Simple, 1, 1);
 	_registry["upload_store"]         = makeSchema(Directive::UPLOAD_STORE, Directive::Simple, 1, 1);
+	_registry["server_name"]          = makeSchema(Directive::SERVER_NAME, Directive::Simple, 1, ULONG_MAX);
 }
 
 DirectiveSchema	DirectiveRegistry::makeSchema(Directive::Type type, Directive::Kind kind,

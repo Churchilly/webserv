@@ -27,7 +27,8 @@ class Directive
 			REDIRECT = 1 << 12,
 			UPLOAD_ENABLE = 1 << 13,
 			UPLOAD_STORE = 1 << 14,
-			ROOT = 1 << 15
+			SERVER_NAME = 1 << 15,
+			ROOT = 1 << 16
 		};
 
 		enum Kind { Unknown = 0, Block = 1, Root = 2, Simple = 3 };

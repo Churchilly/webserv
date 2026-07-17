@@ -54,6 +54,7 @@ std::string	Directive::typeName(Type type) {
 		case REDIRECT:				return "redirect";
 		case UPLOAD_ENABLE:			return "upload_enable";
 		case UPLOAD_STORE:			return "upload_store";
+		case SERVER_NAME:			return "server_name";
 		case ROOT:					return "root";
 		case UNKNOWN:				break;
 	}
