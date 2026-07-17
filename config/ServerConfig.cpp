@@ -55,3 +55,4 @@ void	ServerConfig::addListen(const Listen& listen) { _listens.push_back(listen);
 void	ServerConfig::addRoute(const RouteConfig& route) { _routes.push_back(route); }
 void	ServerConfig::addErrorPage(int code, const std::string& path) { _errorPages[code] = path; }
 void	ServerConfig::setClientMaxBodySize(std::size_t clientMaxBodySize) { _clientMaxBodySize = clientMaxBodySize; }
+void	ServerConfig::addServerName(std::string _name) { _serverNames.push_back(_name);}

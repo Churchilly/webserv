@@ -4,8 +4,6 @@
 
 Builder::Builder() {}
 
-Builder::~Builder() {}
-
 Config	Builder::build(Directive *root) {
 	Config	config;
 	const std::vector<Directive*>& children = root->getChildren();
@@ -26,6 +24,7 @@ ServerConfig	Builder::buildServer(const Directive* directive) {
 			case Directive::CLIENT_MAX_BODY_SIZE: applyClientMaxBodySize(server, children[i]); break;
 			case Directive::ERROR_BLOCK:          applyErrorBlock(server, children[i]); break;
 			case Directive::ROUTE:                server.addRoute(buildRoute(children[i])); break;
+			case Directive::SERVER_NAME:		  applyServerNames(server, children[i]);break;
 			default:
 				throw BuilderException(
 					"unhandled directive '" + Directive::typeName(children[i]->getType()) + "' in server block",
@@ -119,6 +118,14 @@ void	Builder::applyListen(ServerConfig& server, const Directive* directive) {
 	listen.ipv4 = ip;
 	listen.port = portNum;
 	server.addListen(listen);
+}
+
+void Builder::applyServerNames(ServerConfig& server, const Directive* directive) {
+	const std::vector<std::string>&	args = directive->getArgs(); 
+	
+	for (size_t index = 0; index < args.size(); index++) {
+		server.addServerName(args[index]);
+	}
 }
 
 void	Builder::applyClientMaxBodySize(ServerConfig& server, const Directive* directive) {
@@ -228,3 +235,5 @@ void	Builder::applyUploadEnable(RouteConfig& route, const Directive* directive) 
 void	Builder::applyUploadStore(RouteConfig& route, const Directive* directive) {
 	route.setUploadStore(directive->getArgs()[0]);
 }
+
+Builder::~Builder() {}

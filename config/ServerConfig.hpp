@@ -15,6 +15,7 @@ struct Listen {
 class ServerConfig
 {
 	private:
+		std::vector<std::string>				_serverNames;
 		std::vector<Listen>						_listens;
 		std::vector<RouteConfig>				_routes;
 		std::map<int, std::string>				_errorPages;
@@ -37,6 +38,7 @@ class ServerConfig
 		void	addListen(const Listen& listen);
 		void	addRoute(const RouteConfig& route);
 		void	addErrorPage(int code, const std::string& path);
+		void	addServerName(std::string _name);
 		void	setClientMaxBodySize(std::size_t clientMaxBodySize);
 };
 
