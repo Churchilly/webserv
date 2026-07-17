@@ -16,7 +16,7 @@ void Signal::initWorker(void)
 	std::signal(SIGTERM, handlerWorker);
 	std::signal(SIGINT, handlerWorker);
 	std::signal(SIGQUIT, handlerWorker);
-	std::signal(SIGUSR1, handlerWorker);
+	std::signal(SIGUSR1, SIG_IGN);
 	std::signal(SIGPIPE, SIG_IGN);
 }
 #include <iostream>

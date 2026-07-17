@@ -78,6 +78,7 @@ void	Response::handleTrace(void)
 	else
 		_response_buffer += _body;
 	_state = RESPONSE_READY;
+	std::cout << "Ready to response." << std::endl;
 }
 
 void	Response::handleGet(const std::string& path, struct ::stat &file_stat)
@@ -260,6 +261,7 @@ void Response::process()
 	Optional<std::string> cgi = route->findCgi(extension);
 	if (cgi.has())
 	{
+		std::cout << "here\n" << std::endl;
 		// TODO::CGI
 	}
 	// if cgi options arent written just give the source code like nginx XD
@@ -296,21 +298,23 @@ const std::string& Response::getNextChunk()
 			_file_fd = -1;
 		}
     }
-	if (_response_buffer.empty() && _file_fd == -1 && _state != RESPONSE_INIT)
-		_state = RESPONSE_DONE;
     return _response_buffer;
 }
 
 void Response::updateBytesSent(std::size_t bytes)
 {
-    _bytes_sent += bytes;
+	_bytes_sent += bytes;
 
-    if (bytes >= _response_buffer.length())
-        _response_buffer.clear();
-    else
-        _response_buffer.erase(0, bytes);
-    if (_state == RESPONSE_READY)
-        _state = RESPONSE_SENDING;
+	if (bytes >= _response_buffer.length())
+		_response_buffer.clear();
+	else
+		_response_buffer.erase(0, bytes);
+
+	if (_state == RESPONSE_READY)
+		_state = RESPONSE_SENDING;
+
+	if (_response_buffer.empty() && _file_fd == -1)
+		_state = RESPONSE_DONE;
 }
 
 void Response::buildErrorResponse(int code)

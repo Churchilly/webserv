@@ -129,13 +129,10 @@ void Server::up()
 				ServerClient* client = static_cast<ServerClient*>(ctx->instance);
 				try
 				{
-					std::cout << "1" << std::endl;
 					if (events[i].events & EPOLLIN)
 					    handleClientRead(client);
-					std::cout << "2" << std::endl;
 					if (events[i].events & EPOLLOUT)
 					    handleClientWrite(client);
-					std::cout << "3" << std::endl;
 					if (events[i].events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP))
 					    disconnectClient(client);
 				}
