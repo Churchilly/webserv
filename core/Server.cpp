@@ -99,22 +99,15 @@ void Server::up()
 
     while (!Signal::checkShutdown())
     {
-		if (Signal::checkReopenLogFiles())
-		{
-			std::cout << "[Worker] Binding to new log files..." << std::endl;
-			Logger::reopen();
-			Signal::resetReopenLogFiles();
-		}
-        int n = epoll_wait(_epoll_fd, events, MAX_EVENTS, 1000);
+		int n = epoll_wait(_epoll_fd, events, MAX_EVENTS, 1000);
         
         if (n == -1)
         {
-            if (errno == EINTR)
-                continue;
-            else
-                throw std::runtime_error("epoll_wait failed"); // this kills the worker
+			if (errno == EINTR)
+				continue;
+			else
+				throw std::runtime_error("epoll_wait failed"); // this kills the worker
         }
-
         for (int i = 0; i < n; i++)
         {
             EventContext* ctx = static_cast<EventContext*>(events[i].data.ptr);

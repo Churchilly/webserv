@@ -1,14 +1,11 @@
 #include "Signal.hpp"
-
+#include "Logger.hpp"
 volatile sig_atomic_t Signal::shutdown = 0;
-volatile sig_atomic_t Signal::reopen_log_files = 0;
 
 void Signal::handlerWorker(int sig)
 {
 	if (sig == SIGTERM || sig == SIGINT || sig == SIGQUIT)
 		shutdown = 1;
-	else if (sig == SIGUSR1)
-		reopen_log_files = 1;
 }
 
 void Signal::initWorker(void)
@@ -19,13 +16,16 @@ void Signal::initWorker(void)
 	std::signal(SIGUSR1, SIG_IGN);
 	std::signal(SIGPIPE, SIG_IGN);
 }
-#include <iostream>
+
 void Signal::handlerMaster(int sig)
 {
 	if (sig == SIGTERM || sig == SIGINT || sig == SIGQUIT)
 		shutdown = 1;
 	else if (sig == SIGUSR1)
-		reopen_log_files = 1;
+	{
+		std::cout << "[Master] Reopening log files..." << std::endl;
+		Logger::reopen();
+	}
 
 	Master::forwardSignalToWorkers(sig);
 }
@@ -41,7 +41,3 @@ void Signal::initMaster(void)
 
 
 bool Signal::checkShutdown(void) { return shutdown != 0; }
-
-bool Signal::checkReopenLogFiles(void) { return reopen_log_files != 0; }
-
-void Signal::resetReopenLogFiles(void) { reopen_log_files = 0; }

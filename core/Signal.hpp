@@ -25,7 +25,6 @@ class Signal
 {
 private:
 	static volatile sig_atomic_t	shutdown; // term, int
-	static volatile sig_atomic_t	reopen_log_files; // usr1
 
 	Signal(void);
 	Signal(const Signal &);
@@ -40,9 +39,6 @@ public:
 
 	// checkers-getters
 	static bool	checkShutdown();
-	static bool	checkReopenLogFiles();
-	// reset flag
-	static void	resetReopenLogFiles();
 };
 
 #endif
