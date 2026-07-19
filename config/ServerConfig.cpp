@@ -24,6 +24,7 @@ ServerConfig& ServerConfig::operator=(const ServerConfig& other) {
 
 ServerConfig::~ServerConfig() {}
 
+const std::vector<std::string>& ServerConfig::getServerNames() const { return _serverNames; }
 const std::vector<Listen>& ServerConfig::getListens() const { return _listens; }
 const std::vector<RouteConfig>& ServerConfig::getRoutes() const { return _routes; }
 const std::map<int, std::string>& ServerConfig::getErrorPages() const { return _errorPages; }
@@ -33,12 +34,11 @@ Optional<std::string> ServerConfig::findErrorPage(int status) const {
 	std::map<int, std::string>::const_iterator it = _errorPages.find(status);
 	return (it == _errorPages.end()) ? Optional<std::string>() : Optional<std::string>(it->second);
 }
-
+#include <iostream>
 const RouteConfig* ServerConfig::matchRoute(const std::string& uri) const 
 {
 	const RouteConfig* best_match = NULL;
 	size_t longest_match_len = 0;
-
 	for (std::vector<RouteConfig>::const_iterator it = _routes.begin(); it != _routes.end(); ++it) 
 	{
 		size_t match_len = it->matchRouteLength(uri); 

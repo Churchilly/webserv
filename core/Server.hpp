@@ -9,13 +9,13 @@
 # include "ServerListener.hpp"
 # include "ServerClient.hpp"
 
-# define MAX_CONNECTIONS = 4096;
+# define MAX_CONNECTIONS 4096
 
 class Server
 {
 private:
-	int                                 _epoll_fd;
-	Config                              _config;
+	const Config&						_config;
+	int									_epoll_fd;
 	std::vector<ServerListener*>		_listeners;
 	std::map<int, ServerClient*>		_clients;
 	std::vector<ServerClient*>			_free_clients;
