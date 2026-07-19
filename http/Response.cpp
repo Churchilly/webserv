@@ -202,14 +202,11 @@ void Response::process()
 	}
 	std::cout << "my current method is: " <<_request->getMethod() << std::endl;
 	const std::string &uri = _request->getPath();
-	std::cout << "herebitch" << std::endl;
 	const RouteConfig	*route = _config->matchRoute(uri);
-	std::cout << "herebitch2" << std::endl;
 	if (!route)
 		throw HTTP::Exception(HTTP::StatusCodes::NOT_FOUND);
 	if (!route->isMethodAllowed(_request->getMethod()))
 		throw HTTP::Exception(HTTP::StatusCodes::METHOD_NOT_ALLOWED);
-	std::cout << "herebitch3" << std::endl;
 	if (route->getRedirect().has())
 	{
 		const Redirect &redir = route->getRedirect().get();
@@ -220,7 +217,6 @@ void Response::process()
 		_state = RESPONSE_READY;
 		return ;
 	}
-	std::cout << "herebitch" << std::endl;
 	if (_request->getMethod() != "GET")
 	{
 		std::size_t payload_size;
