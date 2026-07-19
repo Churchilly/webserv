@@ -13,7 +13,33 @@
 #include <sstream>
 
 
-Server::Server(const Config& config) : _config(config), _epoll_fd(-1) {}
+Server::Server(const Config& config) : _config(config), _epoll_fd(-1) {
+// --- DEBUG TEST BLOĞU BAŞLANGICI ---
+    std::cout << "\n[DEBUG] Server Constructor: Config test ediliyor..." << std::endl;
+    
+    const std::vector<ServerConfig>& servers = _config.getServers();
+    std::cout << "[DEBUG] Toplam Server Bloğu Sayısı: " << servers.size() << std::endl;
+
+    for (std::size_t i = 0; i < servers.size(); ++i)
+    {
+        const std::vector<std::string>& names = servers[i].getServerNames();
+        std::cout << "  Server [" << i << "] içindeki server_name sayısı: " << names.size() << std::endl;
+        
+        if (names.empty())
+        {
+            std::cout << "    -> UYARI: Bu bloğun server_name listesi BOŞ!" << std::endl;
+        }
+        else
+        {
+            for (std::size_t j = 0; j < names.size(); ++j)
+            {
+                std::cout << "    -> server_name[" << j << "]: '" << names[j] << "'" << std::endl;
+            }
+        }
+    }
+    std::cout << "[DEBUG] Test bitti.\n" << std::endl;
+    // --- DEBUG TEST BLOĞU SONU ---
+}
 Server::~Server(void) { down(); }
 
 std::string Server::createHostPortKey(const std::string& host, int port)

@@ -7,6 +7,7 @@ ServerConfig::ServerConfig() :
 	_clientMaxBodySize(10000000) {}
 
 ServerConfig::ServerConfig(const ServerConfig& other) :
+	_serverNames(other._serverNames),
 	_listens(other._listens),
 	_routes(other._routes),
 	_errorPages(other._errorPages),
@@ -14,6 +15,7 @@ ServerConfig::ServerConfig(const ServerConfig& other) :
 
 ServerConfig& ServerConfig::operator=(const ServerConfig& other) {
 	if (this != &other) {
+		_serverNames       = other._serverNames;
 		_listens           = other._listens;
 		_routes            = other._routes;
 		_errorPages        = other._errorPages;
@@ -55,4 +57,6 @@ void	ServerConfig::addListen(const Listen& listen) { _listens.push_back(listen);
 void	ServerConfig::addRoute(const RouteConfig& route) { _routes.push_back(route); }
 void	ServerConfig::addErrorPage(int code, const std::string& path) { _errorPages[code] = path; }
 void	ServerConfig::setClientMaxBodySize(std::size_t clientMaxBodySize) { _clientMaxBodySize = clientMaxBodySize; }
-void	ServerConfig::addServerName(std::string _name) { _serverNames.push_back(_name);}
+void	ServerConfig::addServerName(std::string _name) {
+	std::cout << _name << std::endl;
+	_serverNames.push_back(_name);}

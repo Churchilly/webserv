@@ -34,5 +34,3 @@ https://github.com/aolarchive/ribs2
 is rooted to /tmp/www, URL /kapouet/pouic/toto/pouet will search for
 /tmp/www/pouic/toto/pouet)."
 !so i we might need to add root directive
-
-- server_names not parsed.
