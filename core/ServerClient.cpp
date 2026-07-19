@@ -76,18 +76,15 @@ void ServerClient::assignActiveConfig()
 	std::size_t colon_pos = host_header.find(':');
 	if (colon_pos != std::string::npos)
 		host_header = host_header.substr(0, colon_pos);
-	std::cout << "seeking:" << host_header << std::endl;
+
 	const ServerConfig* default_config = (*_port_configs)[0]; 
 	if (!host_header.empty())
 	{
 		for (std::size_t i = 0; i < _port_configs->size(); ++i)
 		{
 			const std::vector<std::string>& server_names = (*_port_configs)[i]->getServerNames();
-			if (server_names.empty())
-				std::cout << "FUCK!" << std::endl;
 			for (std::size_t j = 0; j < server_names.size(); ++j)
 			{
-				std::cout << "current:" << server_names[j] << std::endl;
 				if (server_names[j] == host_header)
 				{
 					_active_config = (*_port_configs)[i];

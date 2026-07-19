@@ -13,33 +13,7 @@
 #include <sstream>
 
 
-Server::Server(const Config& config) : _config(config), _epoll_fd(-1) {
-// --- DEBUG TEST BLOĞU BAŞLANGICI ---
-    std::cout << "\n[DEBUG] Server Constructor: Config test ediliyor..." << std::endl;
-    
-    const std::vector<ServerConfig>& servers = _config.getServers();
-    std::cout << "[DEBUG] Toplam Server Bloğu Sayısı: " << servers.size() << std::endl;
-
-    for (std::size_t i = 0; i < servers.size(); ++i)
-    {
-        const std::vector<std::string>& names = servers[i].getServerNames();
-        std::cout << "  Server [" << i << "] içindeki server_name sayısı: " << names.size() << std::endl;
-        
-        if (names.empty())
-        {
-            std::cout << "    -> UYARI: Bu bloğun server_name listesi BOŞ!" << std::endl;
-        }
-        else
-        {
-            for (std::size_t j = 0; j < names.size(); ++j)
-            {
-                std::cout << "    -> server_name[" << j << "]: '" << names[j] << "'" << std::endl;
-            }
-        }
-    }
-    std::cout << "[DEBUG] Test bitti.\n" << std::endl;
-    // --- DEBUG TEST BLOĞU SONU ---
-}
+Server::Server(const Config& config) : _config(config), _epoll_fd(-1) {}
 Server::~Server(void) { down(); }
 
 std::string Server::createHostPortKey(const std::string& host, int port)
@@ -156,13 +130,10 @@ void Server::up()
 				ServerClient* client = static_cast<ServerClient*>(ctx->instance);
 				try
 				{
-					std::cout << "loop1" << std::endl;
 					if (events[i].events & EPOLLIN)
 					    handleClientRead(client);
-					std::cout << "loop2" << std::endl;
 					if (events[i].events & EPOLLOUT)
 					    handleClientWrite(client);
-					std::cout << "loop3" << std::endl;
 					if (events[i].events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP))
 					    disconnectClient(client);
 				}
@@ -251,13 +222,6 @@ void Server::handleClientRead(ServerClient* client)
 	if (client->getRequest().isComplete())
 	{
 		client->assignActiveConfig();
-		// JUST TESTING REMOVE BEFORE FLIGHT
-		const ServerConfig* active = client->getActiveConfig();
-		if (active && !active->getServerNames().empty())
-            std::cout << "[TEST] Virtual Host: " << active->getServerNames()[0] << std::endl;
-        else
-            std::cout << "[TEST] Virtual Host: NONE" << std::endl;
-		// JUST TESTING REMOVE BEFORE FLIGHT
 		client->getResponse().init(&(client->getRequest()), client->getActiveConfig());
 		client->getResponse().process();
 		std::cout << "here" << std::endl;
