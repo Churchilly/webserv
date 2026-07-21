@@ -224,7 +224,6 @@ void Server::handleClientRead(ServerClient* client)
 		client->assignActiveConfig();
 		client->getResponse().init(&(client->getRequest()), client->getActiveConfig());
 		client->getResponse().process();
-		std::cout << "here" << std::endl;
 		if (client->getResponse().isReadyToSend())
 			modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
     }

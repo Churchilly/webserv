@@ -66,7 +66,7 @@ void	Response::handleTrace(void)
 	else
 	{
 		total_content_length += _request->getBody().length();
-		_body = echoed_request_headers + _request->getBody(); // Hepsini birleştir
+		_body = echoed_request_headers + _request->getBody();
 	}
 
 	std::stringstream ss_len;
@@ -78,7 +78,6 @@ void	Response::handleTrace(void)
 	else
 		_response_buffer += _body;
 	_state = RESPONSE_READY;
-	std::cout << "Ready to response." << std::endl;
 }
 
 void	Response::handleGet(const std::string& path, struct ::stat &file_stat)
@@ -128,7 +127,7 @@ void	Response::init(const Request *req, const ServerConfig *conf)
 {
 	_request = req;
 	_config = conf;
-	_state = RESPONSE_INIT; // also resets
+	_state = RESPONSE_INIT;
 	_status_code = 200;
 	_keep_alive = true;
 	_file_fd = -1;
@@ -195,7 +194,7 @@ void Response::process()
 	if (_state != RESPONSE_INIT && _state != RESPONSE_STATIC_BUILDING)
 		return;
     determineKeepAlive();
-	if (_request->getMethod() == "TRACE") // just echo no need to checking
+	if (_request->getMethod() == "TRACE")
 	{
 		handleTrace();
 		return;
@@ -260,7 +259,6 @@ void Response::process()
 	Optional<std::string> cgi = route->findCgi(extension);
 	if (cgi.has())
 	{
-		std::cout << "here\n" << std::endl;
 		// TODO::CGI
 	}
 	// if cgi options arent written just give the source code like nginx XD
@@ -339,7 +337,7 @@ void Response::buildErrorResponse(int code)
 
 	if (_config)
 	{
-		const Optional<std::string> error_page_opt = _config->findErrorPage(code); // Config'e bu getter'ı eklemelisin
+		const Optional<std::string> error_page_opt = _config->findErrorPage(code);
 		if (error_page_opt.has())
 		{
 			std::string custom_page_path = error_page_opt.get();
