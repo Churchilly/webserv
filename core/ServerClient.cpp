@@ -4,7 +4,7 @@
 #include <cerrno>
 #include <iostream>
 
-ServerClient::ServerClient(int fd) : _fd(fd), _active_config(NULL)
+ServerClient::ServerClient() : _fd(-1), _port_configs(NULL), _active_config(NULL)
 {
 	_context.type = SOCKET_CLIENT;
 	_context.instance = this;
@@ -25,10 +25,12 @@ void ServerClient::resetKeepAlive()
 	_request.clear();
 	_response.clear();
 }
-void ServerClient::reset(int new_fd)
+// also init
+void ServerClient::reset(int new_fd, const std::vector<const ServerConfig*>* valid_configs)
 {
-	_fd = new_fd;
 	_active_config = NULL;
+	_port_configs = valid_configs;	
+	_fd = new_fd;
 	_request.clear(); 
 	_response.clear(); 
 }
@@ -66,18 +68,32 @@ bool ServerClient::writeResponse(void)
 	return true;
 }
 
-void ServerClient::assignConfig(const std::vector<const ServerConfig*>& server_configs)
+void ServerClient::assignActiveConfig()
 {
-	if (server_configs.empty()) return;
-	_active_config = server_configs[0];
+	if (!_port_configs || _port_configs->empty()) return;
 
 	std::string host_header = _request.getHeader("host");
-	if (host_header.empty()) return; // this is not an error host header not must in http/1.0
 	std::size_t colon_pos = host_header.find(':');
 	if (colon_pos != std::string::npos)
 		host_header = host_header.substr(0, colon_pos);
-	// TODO: compare server_name host_header to find correct config
-	// if there is no known host dont return error just return (default config)
+
+	const ServerConfig* default_config = (*_port_configs)[0]; 
+	if (!host_header.empty())
+	{
+		for (std::size_t i = 0; i < _port_configs->size(); ++i)
+		{
+			const std::vector<std::string>& server_names = (*_port_configs)[i]->getServerNames();
+			for (std::size_t j = 0; j < server_names.size(); ++j)
+			{
+				if (server_names[j] == host_header)
+				{
+					_active_config = (*_port_configs)[i];
+					return;
+				}
+			}
+		}
+	}
+	_active_config = default_config;
 }
 
 int ServerClient::getFd(void) const { return _fd; }
@@ -85,4 +101,3 @@ HTTP::Request& ServerClient::getRequest(void) { return _request; }
 HTTP::Response& ServerClient::getResponse(void) { return _response; }
 const ServerConfig* ServerClient::getActiveConfig(void) { return _active_config; }
 EventContext* ServerClient::getContext(void) { return &_context; }
-

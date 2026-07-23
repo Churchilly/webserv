@@ -13,7 +13,7 @@
 #include <sstream>
 
 
-Server::Server(const Config& config) : _epoll_fd(-1), _config(config) {}
+Server::Server(const Config& config) : _config(config), _epoll_fd(-1) {}
 Server::~Server(void) { down(); }
 
 std::string Server::createHostPortKey(const std::string& host, int port)
@@ -63,15 +63,23 @@ int Server::initSockets()
 
             if (bound_sockets.find(key) == bound_sockets.end())
             {
-                ServerListener* new_listener = new ServerListener(l_it->ipv4, l_it->port);
+				std::vector<const ServerConfig*> valid_for_this_listener;
+				for (std::size_t i = 0; i < servers.size(); ++i)
+				{
+					const std::vector<Listen>& check_listens = servers[i].getListens();
+					for (std::size_t k = 0; k < check_listens.size(); ++k)
+					{
+						if (check_listens[k].ipv4 == l_it->ipv4 && check_listens[k].port == l_it->port)
+						{
+							valid_for_this_listener.push_back(&servers[i]);
+							break;
+						}
+					}
+				}
+                ServerListener* new_listener = new ServerListener(l_it->ipv4, l_it->port, valid_for_this_listener);
                 new_listener->setupSocket();
-                new_listener->addServerConfig(&(*s_it));
                 _listeners.push_back(new_listener);
                 bound_sockets[key] = new_listener;
-            }
-            else
-            {
-                bound_sockets[key]->addServerConfig(&(*s_it));
             }
         }
     }
@@ -83,10 +91,10 @@ void Server::initWorker()
     _epoll_fd = epoll_create(1);
     if (_epoll_fd == -1)
         throw std::runtime_error("Worker epoll_create failed");
-
+	// MAX CONNECTIONS MUST USE HERE BUT NEED TO TALK ABOUT WHERE DO WE GET IT
     _free_clients.reserve(4096);
     for (int i = 0; i < 4096; ++i)
-        _free_clients.push_back(new ServerClient(-1));
+        _free_clients.push_back(new ServerClient());
 
     for (size_t i = 0; i < _listeners.size(); ++i)
         addToEpoll(_listeners[i]->getFd(), EPOLLIN | EPOLLEXCLUSIVE, _listeners[i]->getContext());
@@ -99,22 +107,15 @@ void Server::up()
 
     while (!Signal::checkShutdown())
     {
-		if (Signal::checkReopenLogFiles())
-		{
-			std::cout << "[Worker] Binding to new log files..." << std::endl;
-			Logger::reopen();
-			Signal::resetReopenLogFiles();
-		}
-        int n = epoll_wait(_epoll_fd, events, MAX_EVENTS, 1000);
+		int n = epoll_wait(_epoll_fd, events, MAX_EVENTS, 1000);
         
         if (n == -1)
         {
-            if (errno == EINTR)
-                continue;
-            else
-                throw std::runtime_error("epoll_wait failed"); // this kills the worker
+			if (errno == EINTR)
+				continue;
+			else
+				throw std::runtime_error("epoll_wait failed"); // this kills the worker
         }
-
         for (int i = 0; i < n; i++)
         {
             EventContext* ctx = static_cast<EventContext*>(events[i].data.ptr);
@@ -139,12 +140,15 @@ void Server::up()
 				catch(const HTTP::Exception& e)
 				{
 					Logger::warn("HTTP error: " + e.getCode() + std::string(" ") + e.what());
-					ServerListener* listener = static_cast<ServerListener*>(ctx->instance);
-					if (client->getResponse().isComplete())
-						// TODO after assign config finished change this line down here use the assign conf function!!
-						client->getResponse().init(&(client->getRequest()), listener->getServerConfigs()[0]);
-					client->getResponse().buildErrorResponse(e.getCode());
-					modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
+					if (client->getFd() != -1)
+					{
+						if (client->getResponse().isComplete())
+							client->getResponse().init(&(client->getRequest()), client->getActiveConfig());
+						client->getResponse().buildErrorResponse(e.getCode());
+						modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
+					}
+					else
+						disconnectClient(client);
 				}
             }
         }
@@ -187,8 +191,7 @@ void Server::handleNewConnection(ServerListener* listener)
 
 	ServerClient* client = _free_clients.back();
 	_free_clients.pop_back();
-	client->reset(client_fd);
-	client->assignConfig(listener->getServerConfigs());
+	client->reset(client_fd, listener->getValidConfigs());
 	_clients[client_fd] = client;
 	addToEpoll(client_fd, EPOLLIN, client->getContext());
 }
@@ -204,7 +207,7 @@ void Server::disconnectClient(ServerClient* client)
 		close(fd);
     }
 	_clients.erase(fd);
-	client->reset(-1);
+	client->reset(-1, NULL);
 	_free_clients.push_back(client);
 }
 
@@ -218,7 +221,7 @@ void Server::handleClientRead(ServerClient* client)
 
 	if (client->getRequest().isComplete())
 	{
-		// TODO: make client->assignConfig();
+		client->assignActiveConfig();
 		client->getResponse().init(&(client->getRequest()), client->getActiveConfig());
 		client->getResponse().process();
 		if (client->getResponse().isReadyToSend())

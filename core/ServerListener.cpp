@@ -5,8 +5,8 @@
 #include <unistd.h>
 #include <stdexcept>
 
-ServerListener::ServerListener(const std::string& ip, int port) 
-	: _fd(-1), _ip(ip), _port(port)
+ServerListener::ServerListener(const std::string& ip, int port, const std::vector<const ServerConfig*>& valid_configs)
+	: _fd(-1), _ip(ip), _port(port), _valid_configs(valid_configs)
 {
 	_context.type = SOCKET_LISTENER;
 	_context.instance = this;
@@ -61,11 +61,9 @@ int ServerListener::acceptConnection(struct sockaddr_in* client_addr, socklen_t*
 	return client_fd;
 }
 
-void ServerListener::addServerConfig(const ServerConfig* config)
-{
-	_server_configs.push_back(config);
-}
 
 int ServerListener::getFd(void) const { return _fd; }
+std::string	ServerListener::getHost(void) const { return _ip; }
+int	ServerListener::getPort(void) const { return _port; }
 EventContext* ServerListener::getContext(void) { return &_context; }
-const std::vector<const ServerConfig*>& ServerListener::getServerConfigs(void) const { return _server_configs; }
+const std::vector<const ServerConfig*>*	ServerListener::getValidConfigs(void) const { return &_valid_configs; }

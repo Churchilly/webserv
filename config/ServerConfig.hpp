@@ -27,6 +27,7 @@ class ServerConfig
 		ServerConfig& operator=(const ServerConfig& other);
 		~ServerConfig();
 
+		const std::vector<std::string>&				getServerNames() const;
 		const std::vector<Listen>&					getListens() const;
 		const std::vector<RouteConfig>&				getRoutes() const;
 		const std::map<int, std::string>&			getErrorPages() const;

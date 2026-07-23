@@ -6,16 +6,17 @@
 # include <sys/time.h>
 # include "Request.hpp"
 # include "Response.hpp"
-# include "ServerConfig.hpp"
 # include "Events.hpp"
+# include "Config.hpp"
 
 class ServerClient
 {
 private:
-	int					_fd;
-	HTTP::Request		_request;
-	HTTP::Response		_response;
-	const ServerConfig*	_active_config;
+	int						_fd;
+	HTTP::Request			_request;
+	HTTP::Response			_response;
+	const std::vector<const ServerConfig*>*	_port_configs;
+	const ServerConfig*		_active_config;
 	// _last_activity_time for session management 
 	// i didnt use it i need to think about it.. 
 	long				_last_activity_time;
@@ -24,16 +25,15 @@ private:
 	ServerClient(const ServerClient& other);
 	ServerClient& operator=(const ServerClient& other);
 public:
-	ServerClient(int fd);
+	ServerClient();
 	~ServerClient(void);
 
-	void	reset(int new_fd);
+	void	reset(int new_fd, const std::vector<const ServerConfig*>* valid_configs);
 	void	resetKeepAlive();
 
 	bool	readData(void);   // calls recv()
 	bool	writeResponse(void); // calls send()
-    
-	void	assignConfig(const std::vector<const ServerConfig*>& server_configs);
+	void	assignActiveConfig();
 
 	int					getFd(void) const;
 	HTTP::Request&		getRequest(void);

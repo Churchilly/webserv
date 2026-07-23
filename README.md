@@ -29,7 +29,8 @@ https://github.com/aolarchive/ribs2
 
 
 ## notes for config
-- Need server_name for virtual hosting 
--->(std::vector<std::string> _server_names;)
---> virtual hosting syntax: https://github.com/Churchilly/INCEPTION-FT/blob/main/srcs/services/nginx/conf/default.conf
-- Config(const std::string conf); // implementation needed
+-Subject says:
+ "Directory where the requested file should be located (e.g., if URL /kapouet
+is rooted to /tmp/www, URL /kapouet/pouic/toto/pouet will search for
+/tmp/www/pouic/toto/pouet)."
+!so i we might need to add root directive
