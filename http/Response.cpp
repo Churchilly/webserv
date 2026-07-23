@@ -275,6 +275,8 @@ void Response::process()
 
 }
 
+
+
 const std::string& Response::getNextChunk()
 {
 	if (!_response_buffer.empty())
@@ -390,3 +392,8 @@ bool Response::isReadyToSend() const
 bool Response::isComplete() const { return (_state == RESPONSE_DONE); }
 
 bool Response::shouldCloseConnection() const { return !_keep_alive; }
+
+
+char**	Response::makeEnv() {
+
+}
