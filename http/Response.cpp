@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <sstream>
 #include <cerrno>
+#include <dirent.h>
 
 using HTTP::Response;
 //private
@@ -80,29 +81,146 @@ void	Response::handleTrace(void)
 	_state = RESPONSE_READY;
 }
 
+// MIME for content type
+namespace {
+	const char* mimeTypeFor(const std::string& extension)
+	{
+		if (extension == ".html" || extension == ".htm") return "text/html";
+		if (extension == ".css") return "text/css";
+		if (extension == ".js") return "application/javascript";
+		if (extension == ".json") return "application/json";
+		if (extension == ".txt") return "text/plain";
+		if (extension == ".png") return "image/png";
+		if (extension == ".jpg"|| extension == ".jpeg") return "image/jpeg";
+		if (extension == ".gif") return "image/gif";
+		if (extension == ".ico") return "image/x-icon";
+		if (extension == ".pdf") return "application/pdf";
+		else return "application/octet-stream"; // unknown
+	}
+}
+
 void	Response::handleGet(const std::string& path, struct ::stat &file_stat)
 {
-	(void)path;
-	(void)file_stat;
-	//TODO
+	this->_file_fd = open(path.c_str(), O_RDONLY);
+	if (this->_file_fd == -1)
+		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+	this->_status_code = HTTP::StatusCodes::OK;
+	this->_file_size = file_stat.st_size;
+
+	std::stringstream ss_len;
+	ss_len << this->_file_size;
+	this->_headers["Content-Length"] = ss_len.str();
+	this->_headers["Content-Type"] = mimeTypeFor(extractExtension(path));
+	buildHeaders();
+
+	this->_state = RESPONSE_READY;
 }
+
 void	Response::handleDelete(const std::string& path)
 {
-	(void)path;
-	//TODO
+	if (unlink(path.c_str()) == -1)
+		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
+
+	this->_status_code = HTTP::StatusCodes::NO_CONTENT;
+	this->_headers["Content-Length"] = "0";
+	buildHeaders();
+
+	this->_state = RESPONSE_READY;
 }
 
 void	Response::handlePost(const std::string& path, const RouteConfig* route)
 {
 	(void)path;
-	(void)route;
-	//TODO
+	if (!route->getUploadEnable() || !route->getUploadStore().has())
+		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
+
+	std::string uri = this->_request->getPath();
+	std::size_t slash = uri.find_last_of('/');
+	std::string filename = uri;
+	if (slash != std::string::npos)
+		filename = filename.substr(slash + 1);
+	if (filename.empty())
+		filename = "upload";
+
+	std::string dest = route->getUploadStore().get();
+	if (!dest.empty() && dest[dest.length() - 1] != '/')
+		dest += "/";
+	dest += filename;
+
+	int fd = open(dest.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	if (fd == -1)
+		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+
+	if (this->_request->isBodyOnDisk())
+	{
+		int src = open(this->_request->getBodyFilePath().c_str(), O_RDONLY);
+		if (src == -1)
+		{
+			close(fd);
+			throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+		}
+		char buf[8192];
+		ssize_t n;
+		while ((n = read(src, buf, sizeof(buf))) > 0)
+			write(fd, buf, n);
+		close(src);
+	}
+	else
+	{
+		const std::string &body = this->_request->getBody();
+		write(fd, body.data(), body.size());
+	}
+	close(fd);
+
+	this->_status_code = HTTP::StatusCodes::CREATED;
+	this->_body = "Created: " + filename;
+	this->_headers["Content-Type"] = "text/plain";
+
+	std::stringstream ss_len;
+	ss_len << this->_body.length();
+	this->_headers["Content-Length"] = ss_len.str();
+	buildHeaders();
+	
+	this->_response_buffer += this->_body;
+	this->_state = RESPONSE_READY;
 }
 
 void	Response::serveAutoindex(const std::string& path, const std::string& uri)
 {
-	(void)path;
-	(void)uri;
+	DIR *dir = opendir(path.c_str());
+	if (!dir)
+		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
+
+	std::stringstream html;
+	html << "<html><head><title>Index of " << uri << "</title></head>" <<
+		"<h1>Index of " << uri << "</h1>" <<
+		"<ul>";
+
+	struct dirent *entry = readdir(dir);
+	std::string name;
+	while (entry != NULL)
+	{
+		name = entry->d_name;
+		html << "<li><a href=\"" << uri;
+		if (!uri.empty() && uri[uri.length() - 1] != '/')
+			html << "/";
+		html << name << "\">" << name << "</a></li>";
+		entry = readdir(dir);
+	}
+	html << "</ul></body></html>";
+	closedir(dir);
+
+	this->_body = html.str();
+	this->_status_code = HTTP::StatusCodes::OK;
+	this->_headers["Content-Type"] = "text/html";
+
+	std::stringstream ss_len;
+	ss_len << this->_body.length();
+	this->_headers["Content-Length"] = ss_len.str();
+	buildHeaders();
+	this->_response_buffer += this->_body;
+
+	this->_state = RESPONSE_READY;
 }
 
 
@@ -392,5 +510,5 @@ bool Response::shouldCloseConnection() const { return !_keep_alive; }
 
 
 char**	Response::makeEnv() {
-
+	return NULL; // l8r
 }
