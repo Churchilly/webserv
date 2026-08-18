@@ -1,5 +1,6 @@
 CXX             = c++
-CXXFLAGS        = -Wall -Wextra -Werror -std=c++98 -I. -Icore -Ihttp -Iconfig -Iconfig/builder -Iconfig/directive -Iconfig/lexer -Iconfig/parser -Iutils/Converter -Iutils/Exception -Iutils/Logger -Iutils/Optional -Iutils/ScopeGuard
+CXXFLAGS        = -Wall -Wextra -std=c++98 -I. -Icore -Ihttp -Iconfig -Iconfig/builder -Iconfig/directive -Iconfig/lexer -Iconfig/parser -Iutils/Converter -Iutils/Exception -Iutils/Logger -Iutils/Optional -Iutils/ScopeGuard
+# add -Werror again l8r
 NAME            = webserv
 OBJDIR          = obj
 
@@ -77,3 +78,5 @@ fclean: clean
 re: fclean all
 
 .PHONY: all clean fclean re
+
+

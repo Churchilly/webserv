@@ -99,6 +99,29 @@ namespace {
 	}
 }
 
+void	Response::writeBodyTo(int fd)
+{
+	if (this->_request->isBodyOnDisk())
+	{
+		int src = open(this->_request->getBodyFilePath().c_str(), O_RDONLY);
+		if (src == -1)
+		{
+			close(fd);
+			throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+		}
+		char buf[8192];
+		ssize_t n;
+		while ((n = read(src, buf, sizeof(buf))) > 0)
+			write(fd, buf, n);
+		close(src);
+	}
+	else
+	{
+		const std::string &body = this->_request->getBody();
+		write(fd, body.data(), body.size());
+	}
+}
+
 void	Response::handleGet(const std::string& path, struct ::stat &file_stat)
 {
 	this->_file_fd = open(path.c_str(), O_RDONLY);
@@ -150,33 +173,13 @@ void	Response::handlePost(const std::string& path, const RouteConfig* route)
 	int fd = open(dest.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
 	if (fd == -1)
 		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
-
-	if (this->_request->isBodyOnDisk())
-	{
-		int src = open(this->_request->getBodyFilePath().c_str(), O_RDONLY);
-		if (src == -1)
-		{
-			close(fd);
-			throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
-		}
-		char buf[8192];
-		ssize_t n;
-		while ((n = read(src, buf, sizeof(buf))) > 0)
-			write(fd, buf, n);
-		close(src);
-	}
-	else
-	{
-		const std::string &body = this->_request->getBody();
-		write(fd, body.data(), body.size());
-	}
+	writeBodyTo(fd);
 	close(fd);
 
+	std::stringstream ss_len;
 	this->_status_code = HTTP::StatusCodes::CREATED;
 	this->_body = "Created: " + filename;
 	this->_headers["Content-Type"] = "text/plain";
-
-	std::stringstream ss_len;
 	ss_len << this->_body.length();
 	this->_headers["Content-Length"] = ss_len.str();
 	buildHeaders();
@@ -210,16 +213,14 @@ void	Response::serveAutoindex(const std::string& path, const std::string& uri)
 	html << "</ul></body></html>";
 	closedir(dir);
 
+	std::stringstream ss_len;
 	this->_body = html.str();
 	this->_status_code = HTTP::StatusCodes::OK;
 	this->_headers["Content-Type"] = "text/html";
-
-	std::stringstream ss_len;
 	ss_len << this->_body.length();
 	this->_headers["Content-Length"] = ss_len.str();
 	buildHeaders();
 	this->_response_buffer += this->_body;
-
 	this->_state = RESPONSE_READY;
 }
 
@@ -348,8 +349,17 @@ void Response::process()
 	}
 	
 	std::string path = translateURI(uri, route);
-	struct ::stat status;
+	// when method is POST code shouldnt throw 404 bcs of non existing files
+	// l8r
+	std::string extension = extractExtension(path);
+	Optional<std::string> cgi = route->findCgi(extension);
+	if (this->_request->getMethod() == "POST" && !cgi.has())
+	{
+		handlePost(path, route);
+		return ;
+	}
 
+	struct ::stat status;
 	if (::stat(path.c_str(), &status) == -1)
 		throw HTTP::Exception(HTTP::StatusCodes::NOT_FOUND);
 	if (S_ISDIR(status.st_mode))
@@ -373,8 +383,6 @@ void Response::process()
 	}
 	if (access(path.c_str(), R_OK) != 0)
 		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
-	std::string extension = extractExtension(path);
-	Optional<std::string> cgi = route->findCgi(extension);
 	if (cgi.has())
 	{
 		// TODO::CGI
@@ -495,6 +503,7 @@ void Response::buildErrorResponse(int code)
     ss_len << _body.length();
     _headers["Content-Length"] = ss_len.str();
     buildHeaders(); 
+	this->_response_buffer += this->_body;
 
     _state = RESPONSE_READY;
 }

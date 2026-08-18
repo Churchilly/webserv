@@ -139,7 +139,11 @@ void Server::up()
 				}
 				catch(const HTTP::Exception& e)
 				{
-					Logger::warn("HTTP error: " + e.getCode() + std::string(" ") + e.what());
+					// Logger::warn("HTTP error: " + e.getCode() + std::string(" ") + e.what());
+					std::stringstream ss;
+					ss << "HTTP error: " << e.getCode() << " " << e.what();
+					Logger::warn(ss.str());
+
 					if (client->getFd() != -1)
 					{
 						if (client->getResponse().isComplete())

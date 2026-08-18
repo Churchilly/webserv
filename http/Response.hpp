@@ -55,6 +55,7 @@ namespace HTTP
 		void		handleDelete(const std::string& path);
 		void		handlePost(const std::string& path, const RouteConfig* route);
 		void		serveAutoindex(const std::string& path, const std::string& uri);
+		void		writeBodyTo(int fd);
 		// add cgi here dont need another class ithink
 
 		char**	makeEnv();
