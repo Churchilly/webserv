@@ -3,6 +3,12 @@
 #include <unistd.h>
 #include <sstream>
 #include <cerrno>
+#include <dirent.h>
+#include <vector>
+#include <string.h>
+#include <sys/wait.h>
+#include <climits>
+#include <cstdlib>
 
 using HTTP::Response;
 //private
@@ -80,33 +86,214 @@ void	Response::handleTrace(void)
 	_state = RESPONSE_READY;
 }
 
+namespace {
+	// MIME for content type
+	const char* mimeTypeFor(const std::string& extension)
+	{
+		if (extension == ".html" || extension == ".htm") return "text/html";
+		if (extension == ".css") return "text/css";
+		if (extension == ".js") return "application/javascript";
+		if (extension == ".json") return "application/json";
+		if (extension == ".txt") return "text/plain";
+		if (extension == ".png") return "image/png";
+		if (extension == ".jpg"|| extension == ".jpeg") return "image/jpeg";
+		if (extension == ".gif") return "image/gif";
+		if (extension == ".ico") return "image/x-icon";
+		if (extension == ".pdf") return "application/pdf";
+		else return "application/octet-stream"; // unknown
+	}
+
+	// this function is dogshit. dont use it.
+	// its not even right
+	std::string nameForUpload(const std::string& path)
+	{
+		int suffix = 0;
+		int density = 100; // should be in 10^n format
+		int max_search = 2147483648 / density - (2147483648 % density);
+		
+		std::stringstream ss;
+
+		while (suffix < max_search - 1)
+		{
+			ss.str(path);
+			if (suffix != 0)
+				ss << suffix;
+			if (access(ss.str().c_str(), F_OK) == 0)
+				suffix += density;
+			else
+			{
+				if (suffix == 0 || density == 1)
+					break;
+				suffix -= density;
+				density /= 10;
+				suffix += density;
+			}
+		}
+		if (!(suffix < max_search - 1))
+			throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+		if (suffix == 0)
+			return path;
+		else
+			return ss.str();
+	}
+}
+
+void	Response::writeBodyTo(int fd)
+{
+	if (this->_request->isBodyOnDisk())
+	{
+		int src = open(this->_request->getBodyFilePath().c_str(), O_RDONLY);
+		if (src == -1)
+		{
+			close(fd);
+			throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+		}
+		char buf[8192];
+		ssize_t n;
+		while ((n = read(src, buf, sizeof(buf))) > 0)
+			write(fd, buf, n);
+		close(src);
+	}
+	else
+	{
+		const std::string &body = this->_request->getBody();
+		write(fd, body.data(), body.size());
+	}
+}
+
+bool	Response::writeCgiBody(int fd)
+{
+	if (this->_cgi_body_sent >= this->_cgi_body_buffer.length())
+		return true;
+	ssize_t n = write(fd, this->_cgi_body_buffer.data() + this->_cgi_body_sent,
+			this->_cgi_body_buffer.length() - this->_cgi_body_sent);
+	if (n > 0)
+		this->_cgi_body_sent += n;
+
+	return (this->_cgi_body_sent >= this->_cgi_body_buffer.length());
+}
+
+bool	Response::readCgiOutput(int fd)
+{
+	char buf[8192];
+	ssize_t n = read(fd, buf, sizeof(buf));
+	if (n > 0)
+	{
+		this->_cgi_output_buffer.append(buf, n);
+		return false;
+	}
+	if (n == 0)
+		return true;
+	if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) // l8r
+		return true;
+	// better practice looks liek if (n <= 0) return true;
+	return false;
+}
+
 void	Response::handleGet(const std::string& path, struct ::stat &file_stat)
 {
-	(void)path;
-	(void)file_stat;
-	//TODO
+	this->_file_fd = open(path.c_str(), O_RDONLY);
+	if (this->_file_fd == -1)
+		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+	this->_status_code = HTTP::StatusCodes::OK;
+	this->_file_size = file_stat.st_size;
+
+	std::stringstream ss_len;
+	ss_len << this->_file_size;
+	this->_headers["Content-Length"] = ss_len.str();
+	this->_headers["Content-Type"] = mimeTypeFor(extractExtension(path));
+	buildHeaders();
+
+	this->_state = RESPONSE_READY;
 }
+
 void	Response::handleDelete(const std::string& path)
 {
-	(void)path;
-	//TODO
+	if (unlink(path.c_str()) == -1)
+		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
+
+	this->_status_code = HTTP::StatusCodes::NO_CONTENT;
+	this->_headers["Content-Length"] = "0";
+	buildHeaders();
+
+	this->_state = RESPONSE_READY;
 }
 
 void	Response::handlePost(const std::string& path, const RouteConfig* route)
 {
 	(void)path;
-	(void)route;
-	//TODO
+	if (!route->getUploadEnable() || !route->getUploadStore().has())
+		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
+
+	std::string uri = this->_request->getPath();
+	std::size_t slash = uri.find_last_of('/');
+	std::string filename = uri;
+	if (slash != std::string::npos)
+		filename = filename.substr(slash + 1);
+	if (filename.empty())
+		filename = "upload";
+
+	std::string dest = route->getUploadStore().get();
+	if (!dest.empty() && dest[dest.length() - 1] != '/')
+		dest += "/";
+	dest += filename;
+
+	int fd = open(dest.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	if (fd == -1)
+		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+	writeBodyTo(fd);
+	close(fd);
+
+	std::stringstream ss_len;
+	this->_status_code = HTTP::StatusCodes::CREATED;
+	this->_body = "Created: " + filename;
+	this->_headers["Content-Type"] = "text/plain";
+	ss_len << this->_body.length();
+	this->_headers["Content-Length"] = ss_len.str();
+	buildHeaders();
+	
+	this->_response_buffer += this->_body;
+	this->_state = RESPONSE_READY;
 }
 
 void	Response::serveAutoindex(const std::string& path, const std::string& uri)
 {
-	(void)path;
-	(void)uri;
+	DIR *dir = opendir(path.c_str());
+	if (!dir)
+		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
+
+	std::stringstream html;
+	html << "<html><head><title>Index of " << uri << "</title></head>" <<
+		"<h1>Index of " << uri << "</h1>" <<
+		"<ul>";
+
+	struct dirent *entry = readdir(dir);
+	std::string name;
+	while (entry != NULL)
+	{
+		name = entry->d_name;
+		html << "<li><a href=\"" << uri;
+		if (!uri.empty() && uri[uri.length() - 1] != '/')
+			html << "/";
+		html << name << "\">" << name << "</a></li>";
+		entry = readdir(dir);
+	}
+	html << "</ul></body></html>";
+	closedir(dir);
+
+	std::stringstream ss_len;
+	this->_body = html.str();
+	this->_status_code = HTTP::StatusCodes::OK;
+	this->_headers["Content-Type"] = "text/html";
+	ss_len << this->_body.length();
+	this->_headers["Content-Length"] = ss_len.str();
+	buildHeaders();
+	this->_response_buffer += this->_body;
+	this->_state = RESPONSE_READY;
 }
 
-
 // addcgi
+
 
 //public
 Response::Response()
@@ -133,6 +320,12 @@ void	Response::init(const Request *req, const ServerConfig *conf)
 	_file_fd = -1;
 	_file_size = 0;
 	_bytes_sent = 0;
+	this->_cgi_pid = -1;
+	this->_cgi_stdin_fd = -1;
+	this->_cgi_stdout_fd = -1;
+	this->_cgi_body_sent = 0;
+	this->_cgi_output_buffer.clear();
+	this->_cgi_body_buffer.clear();
 }
 
 void	Response::clear()
@@ -141,6 +334,16 @@ void	Response::clear()
 	{
 		close(_file_fd);
 		_file_fd = -1;
+	}
+	if (_cgi_stdin_fd != -1)
+	{
+		close(_cgi_stdin_fd);
+		_cgi_stdin_fd = -1;
+	}
+	if (_cgi_stdout_fd != -1)
+	{
+		close(_cgi_stdout_fd);
+		_cgi_stdout_fd = -1;
 	}
 	_request = NULL;
 	_config = NULL;
@@ -230,8 +433,17 @@ void Response::process()
 	}
 	
 	std::string path = translateURI(uri, route);
-	struct ::stat status;
+	// when method is POST code shouldnt throw 404 bcs of non existing files
+	// l8r
+	std::string extension = extractExtension(path);
+	Optional<std::string> cgi = route->findCgi(extension);
+	if (this->_request->getMethod() == "POST" && !cgi.has())
+	{
+		handlePost(path, route);
+		return ;
+	}
 
+	struct ::stat status;
 	if (::stat(path.c_str(), &status) == -1)
 		throw HTTP::Exception(HTTP::StatusCodes::NOT_FOUND);
 	if (S_ISDIR(status.st_mode))
@@ -255,11 +467,30 @@ void Response::process()
 	}
 	if (access(path.c_str(), R_OK) != 0)
 		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
-	std::string extension = extractExtension(path);
-	Optional<std::string> cgi = route->findCgi(extension);
 	if (cgi.has())
 	{
-		// TODO::CGI
+		this->_cgi_interpreter = cgi.get();
+		char abs_path[PATH_MAX];
+		if (realpath(path.c_str(), abs_path) != NULL)
+			this->_cgi_script_path = abs_path;
+		else
+			this->_cgi_script_path = path;
+
+		if (this->_request->isBodyOnDisk())
+		{
+			int fd = open(this->_request->getBodyFilePath().c_str(), O_RDONLY);
+			char buf[8192];
+			ssize_t n;
+			while ((n = read(fd, buf, sizeof(buf))) > 0)
+				this->_cgi_body_buffer.append(buf, n);
+			close(fd);
+		}
+		else
+			this->_cgi_body_buffer = this->_request->getBody();
+
+		this->buildCgi();
+		this->_state = RESPONSE_CGI_WAITING;
+		return ;
 	}
 	// if cgi options arent written just give the source code like nginx XD
 	// no exception
@@ -377,6 +608,7 @@ void Response::buildErrorResponse(int code)
     ss_len << _body.length();
     _headers["Content-Length"] = ss_len.str();
     buildHeaders(); 
+	this->_response_buffer += this->_body;
 
     _state = RESPONSE_READY;
 }
@@ -390,7 +622,178 @@ bool Response::isComplete() const { return (_state == RESPONSE_DONE); }
 
 bool Response::shouldCloseConnection() const { return !_keep_alive; }
 
+bool Response::isCgiPending() const {
+	return (this->_state == RESPONSE_CGI_WAITING || this->_state == RESPONSE_CGI_BUILDING);
+}
+
+pid_t Response::getCgiPid() const { return this->_cgi_pid; }
+
+int Response::getCgiStdinFd() const { return this->_cgi_stdin_fd; }
+
+int Response::getCgiStdoutFd() const { return this->_cgi_stdout_fd; }
+
+namespace {
+	void pushKeyValue(std::vector<char *>& vec, const std::string& key, const std::string& val)
+	{
+		std::stringstream ss;
+		ss << key << "=" << val;
+		vec.push_back(strdup(ss.str().c_str()));
+	}
+
+	// we might use this in other funcitons also. handleTrace f.e.
+	std::size_t getBodyLength(const HTTP::Request* req)
+	{
+		if (req->isBodyOnDisk())
+		{
+				struct ::stat st;
+				::stat(req->getBodyFilePath().c_str(), &st);
+				return st.st_size;
+		}
+		return req->getBody().length();
+	}
+
+	std::string headerNameForEnv(const std::string& name)
+	{
+		std::string new_name;
+
+		new_name = name;
+		for (std::size_t i = 0; i < name.length(); i++)
+		{
+			if (new_name[i] == '-')
+				new_name[i] = '_';
+			else
+				new_name[i] = std::toupper(static_cast<unsigned char>(new_name[i]));
+		}
+		return "HTTP_" + new_name;
+	}
+}
 
 char**	Response::makeEnv() {
+	std::vector<char*> env_list;
+	const Request *req = this->_request;
 
+	std::stringstream body_len_ss;
+	body_len_ss << getBodyLength(req);
+
+	pushKeyValue(env_list, "CONTENT_LENGTH", body_len_ss.str());
+	pushKeyValue(env_list, "REQUEST_METHOD", req->getMethod());
+	pushKeyValue(env_list, "QUERY_STRING", req->getQuery());
+	pushKeyValue(env_list, "CONTENT_TYPE", req->getHeader("content-type"));
+	pushKeyValue(env_list, "SCRIPT_NAME", req->getPath());
+	pushKeyValue(env_list, "SCRIPT_FILENAME", this->_cgi_script_path);
+	pushKeyValue(env_list, "PATH_INFO", "");
+	pushKeyValue(env_list, "SERVER_PROTOCOL", req->getVersion());
+	pushKeyValue(env_list, "GATEWAY_INTERFACE", "CGI/1.1");
+	pushKeyValue(env_list, "REDIRECT_STATUS", "200");
+
+	const std::vector<Listen>& listens = this->_config->getListens();
+	if (!listens.empty())
+	{
+		pushKeyValue(env_list, "SERVER_NAME", listens[0].ipv4);
+		std::stringstream port_ss;
+		port_ss << listens[0].port;
+		pushKeyValue(env_list, "SERVER_PORT", port_ss.str());
+	}
+
+	const std::vector< std::pair<std::string, std::string> >& req_headers = req->getHeaders();
+	for (size_t i = 0; i < req_headers.size(); ++i)
+		pushKeyValue(env_list, headerNameForEnv(req_headers[i].first), req_headers[i].second);
+
+	env_list.push_back(NULL);
+
+	char **envp = new char *[env_list.size()];
+	for (std::size_t i = 0; i < env_list.size(); ++i)
+		envp[i] = env_list[i];
+
+	return envp;
+}
+
+// turns out i need this func
+char** Response::makeArg()
+{
+	char **argv = new char*[3];
+	argv[0] = strdup(this->_cgi_interpreter.c_str());
+	argv[1] = strdup(this->_cgi_script_path.c_str());
+	argv[2] = NULL;
+	
+	return argv;
+}
+
+int Response::buildCgi()
+{
+	int pipe_in[2];
+	int pipe_out[2];
+
+	if (pipe(pipe_in) == -1 || pipe(pipe_out) == -1)
+		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+
+	std::size_t slash = this->_cgi_script_path.find_last_of('/');
+	std::string script_dir = this->_cgi_script_path.substr(0, slash);
+
+	pid_t pid = fork();
+	if (pid == -1)
+		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+	if (pid == 0)
+	{
+		dup2(pipe_in[0], STDIN_FILENO);
+		dup2(pipe_out[1], STDOUT_FILENO);
+
+		close(pipe_in[0]);
+		close(pipe_in[1]);
+		close(pipe_out[0]);
+		close(pipe_out[1]);
+
+		chdir(script_dir.c_str());
+
+		char **argv = makeArg();
+		char **envp = makeEnv();
+		execve(this->_cgi_interpreter.c_str(), argv, envp);
+
+		_exit(1);
+	}
+	close(pipe_in[0]);
+	close(pipe_out[1]);
+
+	fcntl(pipe_in[1], F_SETFL, O_NONBLOCK);
+	fcntl(pipe_out[0], F_SETFL, O_NONBLOCK);
+
+	this->_cgi_pid = pid;
+	this->_cgi_stdin_fd = pipe_in[1];
+	this->_cgi_stdout_fd = pipe_out[0];
+
+	return 0;
+}
+
+void Response::finishCgi()
+{
+	int status;
+	waitpid(this->_cgi_pid, &status, 0);
+	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+	{
+		this->buildErrorResponse(HTTP::StatusCodes::INTERNAL_ERROR);
+		return ;
+	}
+
+	std::size_t sep = this->_cgi_output_buffer.find("\r\n\r\n");
+	std::string cgi_headers;
+	std::string cgi_body;
+
+	if (sep != std::string::npos)
+	{
+		cgi_headers = this->_cgi_output_buffer.substr(0, sep);
+		cgi_body = this->_cgi_output_buffer.substr(sep + 4);
+	}
+	else
+		cgi_body = this->_cgi_output_buffer;
+	this->_body = cgi_body;
+	this->_status_code = HTTP::StatusCodes::OK;
+	this->_headers["Content-Type"] = "text/html";
+
+	std::stringstream ss_len;
+	ss_len << this->_body.length();
+	this->_headers["Content-Length"] = ss_len.str();
+
+	buildHeaders();
+	this->_response_buffer += this->_body;
+	this->_state = RESPONSE_READY;
 }

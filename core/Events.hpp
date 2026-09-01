@@ -3,7 +3,8 @@
 
 enum SocketType {
     SOCKET_LISTENER,
-    SOCKET_CLIENT
+    SOCKET_CLIENT,
+    SOCKET_CGI
 };
 
 struct EventContext {

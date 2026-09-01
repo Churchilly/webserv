@@ -139,7 +139,11 @@ void Server::up()
 				}
 				catch(const HTTP::Exception& e)
 				{
-					Logger::warn("HTTP error: " + e.getCode() + std::string(" ") + e.what());
+					// Logger::warn("HTTP error: " + e.getCode() + std::string(" ") + e.what());
+					std::stringstream ss;
+					ss << "HTTP error: " << e.getCode() << " " << e.what();
+					Logger::warn(ss.str());
+
 					if (client->getFd() != -1)
 					{
 						if (client->getResponse().isComplete())
@@ -151,7 +155,15 @@ void Server::up()
 						disconnectClient(client);
 				}
             }
-        }
+			else if (ctx->type == SOCKET_CGI)
+			{
+				ServerClient *client = static_cast<ServerClient*>(ctx->instance);
+				if (events[i].events & EPOLLOUT)
+					handleCgiWrite(client);
+				if (events[i].events & (EPOLLIN | EPOLLHUP | EPOLLERR | EPOLLRDHUP))
+					handleCgiRead(client);
+			}
+		}
 
     }
 }
@@ -213,6 +225,8 @@ void Server::disconnectClient(ServerClient* client)
 
 void Server::handleClientRead(ServerClient* client)
 {
+	if (client->getResponse().isCgiPending())
+		return;
 	if (!client->readData())
 	{
 		disconnectClient(client);
@@ -224,6 +238,15 @@ void Server::handleClientRead(ServerClient* client)
 		client->assignActiveConfig();
 		client->getResponse().init(&(client->getRequest()), client->getActiveConfig());
 		client->getResponse().process();
+		if (client->getResponse().isCgiPending())
+		{
+			addToEpoll(client->getResponse().getCgiStdoutFd(), EPOLLIN,
+				client->getCgiContext());
+			addToEpoll(client->getResponse().getCgiStdinFd(), EPOLLOUT,
+				client->getCgiContext());
+			modifyEpoll(client->getFd(), 0, client->getContext());
+			return ;
+		}
 		if (client->getResponse().isReadyToSend())
 			modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
     }
@@ -245,5 +268,31 @@ void Server::handleClientWrite(ServerClient* client)
 			client->resetKeepAlive();
 			modifyEpoll(client->getFd(), EPOLLIN, client->getContext());
 		}
+	}
+}
+
+void Server::handleCgiWrite(ServerClient *client)
+{
+	int fd = client->getResponse().getCgiStdinFd();
+	if (client->getResponse().writeCgiBody(fd))
+	{
+		removeFromEpoll(fd);
+		close(fd);
+	}
+}
+
+void Server::handleCgiRead(ServerClient *client)
+{
+	int fd = client->getResponse().getCgiStdoutFd();
+	if (fd == -1)
+		return ;
+	bool done = client->getResponse().readCgiOutput(fd);
+	if (done)
+	{
+		removeFromEpoll(fd);
+		close(fd);
+		client->getResponse().finishCgi();
+		if (client->getResponse().isReadyToSend())
+			modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
 	}
 }

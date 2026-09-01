@@ -6,7 +6,9 @@
 
 ServerClient::ServerClient() : _fd(-1), _port_configs(NULL), _active_config(NULL)
 {
+	this->_cgi_context.type = SOCKET_CGI;
 	_context.type = SOCKET_CLIENT;
+	this->_cgi_context.instance = this;
 	_context.instance = this;
 }
 
@@ -101,3 +103,4 @@ HTTP::Request& ServerClient::getRequest(void) { return _request; }
 HTTP::Response& ServerClient::getResponse(void) { return _response; }
 const ServerConfig* ServerClient::getActiveConfig(void) { return _active_config; }
 EventContext* ServerClient::getContext(void) { return &_context; }
+EventContext* ServerClient::getCgiContext(void) { return &(this->_cgi_context); }

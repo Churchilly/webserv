@@ -42,6 +42,15 @@ namespace HTTP
 		std::size_t							_bytes_sent;
 		std::string							_response_buffer;
 
+		std::string							_cgi_script_path;
+		std::string							_cgi_interpreter;
+		pid_t								_cgi_pid;
+		int									_cgi_stdin_fd;
+		int									_cgi_stdout_fd;
+		std::string							_cgi_body_buffer;
+		std::size_t							_cgi_body_sent;
+		std::string							_cgi_output_buffer;
+
 
 		void	determineKeepAlive();
 		void	buildHeaders();
@@ -55,6 +64,7 @@ namespace HTTP
 		void		handleDelete(const std::string& path);
 		void		handlePost(const std::string& path, const RouteConfig* route);
 		void		serveAutoindex(const std::string& path, const std::string& uri);
+		void		writeBodyTo(int fd);
 		// add cgi here dont need another class ithink
 
 		char**	makeEnv();
@@ -77,6 +87,16 @@ namespace HTTP
 		bool		isReadyToSend() const;
 		bool		isComplete() const;
 		bool		shouldCloseConnection() const;
+
+		bool isCgiPending() const;
+		int getCgiStdinFd() const;
+		int getCgiStdoutFd() const;
+		pid_t getCgiPid() const;
+
+		bool		writeCgiBody(int fd);
+		bool		readCgiOutput(int fd);
+
+		void		finishCgi();
 	};
 }
 

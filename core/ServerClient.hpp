@@ -21,6 +21,7 @@ private:
 	// i didnt use it i need to think about it.. 
 	long				_last_activity_time;
 	EventContext		_context;
+	EventContext		_cgi_context;
 
 	ServerClient(const ServerClient& other);
 	ServerClient& operator=(const ServerClient& other);
@@ -40,6 +41,7 @@ public:
 	HTTP::Response&		getResponse(void);
 	const ServerConfig*	getActiveConfig(void);
 	EventContext*		getContext(void);
+	EventContext*		getCgiContext(void);
 };
 
 #endif
