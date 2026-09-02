@@ -31,6 +31,8 @@ private:
 	void        handleNewConnection(ServerListener* listener);
 	void        handleClientRead(ServerClient* client);
 	void        handleClientWrite(ServerClient* client);
+	void		handleCgiRead(ServerClient *client);
+	void		handleCgiWrite(ServerClient *client);
 	void        disconnectClient(ServerClient* client);
 
 public:
