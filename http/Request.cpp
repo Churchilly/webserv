@@ -647,6 +647,32 @@ const std::string& Request::getHeader(const std::string &key) const
 	return empty;
 }
 
+std::string Request::getCookie(const std::string &name) const
+{
+	const std::string &cookie_header = getHeader("cookie");
+	std::size_t pos = 0;
+
+	while (pos < cookie_header.length())
+	{
+		std::size_t semi = cookie_header.find(';', pos);
+		if (semi == std::string::npos)
+			semi = cookie_header.length();
+
+		std::string pair = cookie_header.substr(pos, semi - pos);
+		std::size_t start = pair.find_first_not_of(" \t");
+		std::size_t end = pair.find_last_not_of(" \t");
+		if (start != std::string::npos)
+		{
+			pair = pair.substr(start, end - start + 1);
+			std::size_t eq = pair.find('=');
+			if (eq != std::string::npos && pair.substr(0, eq) == name)
+				return pair.substr(eq + 1);
+		}
+		pos = semi + 1;
+	}
+	return std::string();
+}
+
 const std::string& Request::getBody(void) const { return body; }
 
 const std::string& Request::getBodyFilePath(void) const { return body_file_path; }

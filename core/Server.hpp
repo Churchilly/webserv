@@ -10,6 +10,7 @@
 # include "ServerClient.hpp"
 
 # define MAX_CONNECTIONS 4096
+# define CGI_TIMEOUT_SECONDS 10
 
 class Server
 {
@@ -33,6 +34,7 @@ private:
 	void        handleClientWrite(ServerClient* client);
 	void		handleCgiRead(ServerClient *client);
 	void		handleCgiWrite(ServerClient *client);
+	void		checkCgiTimeouts(void);
 	void        disconnectClient(ServerClient* client);
 
 public:

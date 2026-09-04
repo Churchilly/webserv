@@ -165,7 +165,37 @@ void Server::up()
 			}
 		}
 
+		checkCgiTimeouts();
     }
+}
+
+void Server::checkCgiTimeouts()
+{
+	for (std::map<int, ServerClient*>::iterator it = _clients.begin(); it != _clients.end(); ++it)
+	{
+		ServerClient *client = it->second;
+		HTTP::Response &response = client->getResponse();
+
+		if (!response.isCgiPending() || !response.isCgiTimedOut(CGI_TIMEOUT_SECONDS))
+			continue;
+
+		int in_fd = response.getCgiStdinFd();
+		int out_fd = response.getCgiStdoutFd();
+		if (in_fd != -1)
+		{
+			removeFromEpoll(in_fd);
+			close(in_fd);
+		}
+		if (out_fd != -1)
+		{
+			removeFromEpoll(out_fd);
+			close(out_fd);
+		}
+
+		response.abortCgi();
+		if (response.isReadyToSend())
+			modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
+	}
 }
 
 void Server::down()

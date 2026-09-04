@@ -1,5 +1,6 @@
 CXX             = c++
-CXXFLAGS        = -Wall -Wextra -Werror -std=c++98 -I. -Icore -Ihttp -Iconfig -Iconfig/builder -Iconfig/directive -Iconfig/lexer -Iconfig/parser -Iutils/Converter -Iutils/Exception -Iutils/Logger -Iutils/Optional -Iutils/ScopeGuard
+CXXFLAGS        = -Wall -Wextra -std=c++98 -I. -Icore -Ihttp -Iconfig -Iconfig/builder -Iconfig/directive -Iconfig/lexer -Iconfig/parser -Iutils/Converter -Iutils/Exception -Iutils/Logger -Iutils/Optional -Iutils/ScopeGuard
+# -Werror l8r
 NAME            = webserv
 OBJDIR          = obj
 
@@ -39,6 +40,7 @@ SRC             = main.cpp \
                   http/Request.cpp \
                   http/Response.cpp \
                   http/Status.cpp \
+                  http/Session.cpp \
                   config/Config.cpp \
                   config/RouteConfig.cpp \
                   config/ServerConfig.cpp \

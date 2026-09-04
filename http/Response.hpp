@@ -2,6 +2,7 @@
 # define RESPONSE_HPP
 
 # include <map>
+# include <ctime>
 # include <sys/stat.h>
 # include "Request.hpp"
 # include "Status.hpp"
@@ -50,6 +51,10 @@ namespace HTTP
 		std::string							_cgi_body_buffer;
 		std::size_t							_cgi_body_sent;
 		std::string							_cgi_output_buffer;
+		time_t								_cgi_start_time;
+
+		std::string							_session_id;
+		int									_visit_count;
 
 
 		void	determineKeepAlive();
@@ -65,6 +70,7 @@ namespace HTTP
 		void		handlePost(const std::string& path, const RouteConfig* route);
 		void		serveAutoindex(const std::string& path, const std::string& uri);
 		void		writeBodyTo(int fd);
+		void		touchSession();
 		// add cgi here dont need another class ithink
 
 		char**	makeEnv();
@@ -97,6 +103,8 @@ namespace HTTP
 		bool		readCgiOutput(int fd);
 
 		void		finishCgi();
+		bool		isCgiTimedOut(int timeout_seconds) const;
+		void		abortCgi();
 	};
 }
 

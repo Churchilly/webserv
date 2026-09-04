@@ -159,6 +159,7 @@ namespace HTTP
 		const std::string& getVersion(void) const;
 		const std::vector< std::pair<std::string, std::string> > &getHeaders(void) const;
 		const std::string& getHeader(const std::string &key) const;
+		std::string	getCookie(const std::string &name) const;
 		const std::string& getBody(void) const;
 		const std::string& getBodyFilePath(void) const;
 		bool isBodyOnDisk(void) const;

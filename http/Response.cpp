@@ -1,4 +1,5 @@
 #include "Response.hpp"
+#include "Session.hpp"
 #include <fcntl.h>
 #include <unistd.h>
 #include <sstream>
@@ -9,6 +10,7 @@
 #include <sys/wait.h>
 #include <climits>
 #include <cstdlib>
+#include <csignal>
 
 using HTTP::Response;
 //private
@@ -182,12 +184,7 @@ bool	Response::readCgiOutput(int fd)
 		this->_cgi_output_buffer.append(buf, n);
 		return false;
 	}
-	if (n == 0)
-		return true;
-	if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) // l8r
-		return true;
-	// better practice looks liek if (n <= 0) return true;
-	return false;
+	return true;
 }
 
 void	Response::handleGet(const std::string& path, struct ::stat &file_stat)
@@ -298,7 +295,9 @@ void	Response::serveAutoindex(const std::string& path, const std::string& uri)
 //public
 Response::Response()
     : _request(NULL), _config(NULL), _status_code(200), _keep_alive(true),
-      _state(RESPONSE_INIT), _file_fd(-1), _file_size(0), _bytes_sent(0)
+      _state(RESPONSE_INIT), _file_fd(-1), _file_size(0), _bytes_sent(0),
+      _cgi_pid(-1), _cgi_stdin_fd(-1), _cgi_stdout_fd(-1), _cgi_body_sent(0),
+      _cgi_start_time(0), _visit_count(0)
 { _response_buffer.reserve(4096); }
 
 Response::~Response()
@@ -326,6 +325,9 @@ void	Response::init(const Request *req, const ServerConfig *conf)
 	this->_cgi_body_sent = 0;
 	this->_cgi_output_buffer.clear();
 	this->_cgi_body_buffer.clear();
+	this->_cgi_start_time = 0;
+	this->_session_id.clear();
+	this->_visit_count = 0;
 }
 
 void	Response::clear()
@@ -392,17 +394,34 @@ void Response::buildHeaders()
 	_response_buffer = ss.str();
 }
 
+void Response::touchSession()
+{
+	std::string session_id = _request->getCookie("session_id");
+	if (session_id.empty())
+	{
+		session_id = Session::createId();
+		this->_headers["Set-Cookie"] = "session_id=" + session_id;
+	}
+	this->_session_id = session_id;
+	this->_visit_count = Session::touch(session_id);
+	std::stringstream ss_visit;
+	ss_visit << this->_visit_count;
+	this->_headers["X-Visit-Count"] = ss_visit.str();
+}
+
 void Response::process()
 {
 	if (_state != RESPONSE_INIT && _state != RESPONSE_STATIC_BUILDING)
 		return;
     determineKeepAlive();
+
+	std::cout << "my current method is: " << _request->getMethod() << std::endl;
+
 	if (_request->getMethod() == "TRACE")
 	{
 		handleTrace();
 		return;
 	}
-	std::cout << "my current method is: " <<_request->getMethod() << std::endl;
 	const std::string &uri = _request->getPath();
 	const RouteConfig	*route = _config->matchRoute(uri);
 	if (!route)
@@ -439,6 +458,7 @@ void Response::process()
 	Optional<std::string> cgi = route->findCgi(extension);
 	if (this->_request->getMethod() == "POST" && !cgi.has())
 	{
+		touchSession();
 		handlePost(path, route);
 		return ;
 	}
@@ -467,6 +487,9 @@ void Response::process()
 	}
 	if (access(path.c_str(), R_OK) != 0)
 		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
+
+	touchSession();
+
 	if (cgi.has())
 	{
 		this->_cgi_interpreter = cgi.get();
@@ -686,6 +709,10 @@ char**	Response::makeEnv() {
 	pushKeyValue(env_list, "GATEWAY_INTERFACE", "CGI/1.1");
 	pushKeyValue(env_list, "REDIRECT_STATUS", "200");
 
+	std::stringstream visit_count_ss;
+	visit_count_ss << this->_visit_count;
+	pushKeyValue(env_list, "VISIT_COUNT", visit_count_ss.str());
+
 	const std::vector<Listen>& listens = this->_config->getListens();
 	if (!listens.empty())
 	{
@@ -760,8 +787,29 @@ int Response::buildCgi()
 	this->_cgi_pid = pid;
 	this->_cgi_stdin_fd = pipe_in[1];
 	this->_cgi_stdout_fd = pipe_out[0];
+	this->_cgi_start_time = time(NULL);
 
 	return 0;
+}
+
+bool	Response::isCgiTimedOut(int timeout_seconds) const
+{
+	if (this->_cgi_pid == -1)
+		return false;
+	return (time(NULL) - this->_cgi_start_time) >= timeout_seconds;
+}
+
+void	Response::abortCgi()
+{
+	if (this->_cgi_pid != -1)
+	{
+		kill(this->_cgi_pid, SIGKILL);
+		waitpid(this->_cgi_pid, NULL, 0);
+		this->_cgi_pid = -1;
+	}
+	this->_cgi_stdin_fd = -1;
+	this->_cgi_stdout_fd = -1;
+	this->buildErrorResponse(HTTP::StatusCodes::GATEWAY_TIMEOUT);
 }
 
 void Response::finishCgi()
@@ -774,14 +822,30 @@ void Response::finishCgi()
 		return ;
 	}
 
-	std::size_t sep = this->_cgi_output_buffer.find("\r\n\r\n");
+	// ill accept the first one i see then
+	std::size_t sep_crlf = this->_cgi_output_buffer.find("\r\n\r\n");
+	std::size_t sep_lf = this->_cgi_output_buffer.find("\n\n");
+	std::size_t sep = sep_crlf;
+	std::size_t sep_len = 4;
+	if (sep_crlf == std::string::npos && sep_lf == std::string::npos)
+	{
+		sep = std::string::npos;
+		sep_len = 0;
+	}
+	else if (sep_crlf == std::string::npos ||
+		(sep_lf != std::string::npos && sep_lf < sep_crlf))
+	{
+		sep = sep_lf;
+		sep_len = 2;
+	}
+
 	std::string cgi_headers;
 	std::string cgi_body;
 
 	if (sep != std::string::npos)
 	{
 		cgi_headers = this->_cgi_output_buffer.substr(0, sep);
-		cgi_body = this->_cgi_output_buffer.substr(sep + 4);
+		cgi_body = this->_cgi_output_buffer.substr(sep + sep_len);
 	}
 	else
 		cgi_body = this->_cgi_output_buffer;
