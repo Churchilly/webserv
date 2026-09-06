@@ -739,7 +739,7 @@ char**	Response::makeEnv() {
 		script_name = script_name.substr(0, script_name.length() - this->_path_info.length());
 	pushKeyValue(env_list, "SCRIPT_NAME", script_name);
 	pushKeyValue(env_list, "SCRIPT_FILENAME", this->_cgi_script_path);
-	pushKeyValue(env_list, "PATH_INFO", this->_path_info);
+	pushKeyValue(env_list, "PATH_INFO", req->getPath());
 	pushKeyValue(env_list, "REQUEST_URI", req->getUri());
 	pushKeyValue(env_list, "SERVER_PROTOCOL", req->getVersion());
 	pushKeyValue(env_list, "GATEWAY_INTERFACE", "CGI/1.1");

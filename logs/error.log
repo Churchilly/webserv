@@ -4169,3 +4169,8 @@
 2026-09-06 18:46:27 [WARN] HTTP error: 404 Not Found
 2026-09-06 18:50:55 [WARN] HTTP error: 404 Not Found
 2026-09-06 18:59:47 [WARN] HTTP error: 403 Forbidden
+2026-09-06 19:12:28 [WARN] HTTP error: 403 Forbidden
+2026-09-06 19:20:30 [WARN] HTTP error: 404 Not Found
+2026-09-06 19:20:30 [WARN] HTTP error: 403 Forbidden
+2026-09-06 19:20:30 [WARN] HTTP error: 405 Method Not Allowed
+2026-09-06 19:20:30 [WARN] HTTP error: 413 Payload Too Large
