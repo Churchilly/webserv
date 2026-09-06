@@ -20,6 +20,7 @@ private:
 	std::vector<ServerListener*>		_listeners;
 	std::map<int, ServerClient*>		_clients;
 	std::vector<ServerClient*>			_free_clients;
+	std::vector<ServerClient*>			_pending_free;
 
 	Server(const Server &other);
 	Server &operator=(const Server &other);
@@ -35,6 +36,7 @@ private:
 	void		handleCgiRead(ServerClient *client);
 	void		handleCgiWrite(ServerClient *client);
 	void		checkCgiTimeouts(void);
+	void		cleanupCgi(ServerClient* client);
 	void        disconnectClient(ServerClient* client);
 
 public:

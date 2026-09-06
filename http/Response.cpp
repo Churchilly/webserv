@@ -20,6 +20,9 @@ Response& Response::operator=(const Response &other) { (void)other; return *this
 //helpers
 std::string	Response::translateURI(const std::string& uri, const RouteConfig* route)
 {
+	if (uri.find("..") != std::string::npos)
+		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
+
 	if (route->getAlias().has())
 	{
 		std::string alias_path = route->getAlias().get();
@@ -328,6 +331,7 @@ void	Response::init(const Request *req, const ServerConfig *conf)
 	this->_cgi_start_time = 0;
 	this->_session_id.clear();
 	this->_visit_count = 0;
+	this->_path_info.clear();
 }
 
 void	Response::clear()
@@ -451,11 +455,33 @@ void Response::process()
 
 	}
 	
-	std::string path = translateURI(uri, route);
-	// when method is POST code shouldnt throw 404 bcs of non existing files
-	// l8r
+	std::string cgi_uri = uri;
+	std::string path = translateURI(cgi_uri, route);
 	std::string extension = extractExtension(path);
 	Optional<std::string> cgi = route->findCgi(extension);
+
+	if (!cgi.has())
+	{
+		std::size_t pos = 0;
+		while ((pos = uri.find('/', pos + 1)) != std::string::npos)
+		{
+			std::string candidate_uri = uri.substr(0, pos);
+			std::string candidate_path = translateURI(candidate_uri, route);
+			std::string candidate_ext = extractExtension(candidate_path);
+			Optional<std::string> candidate_cgi = route->findCgi(candidate_ext);
+			if (candidate_cgi.has())
+			{
+				cgi_uri = candidate_uri;
+				path = candidate_path;
+				extension = candidate_ext;
+				cgi = candidate_cgi;
+				this->_path_info = uri.substr(pos);
+				break;
+			}
+		}
+	}
+	// when method is POST code shouldnt throw 404 bcs of non existing files
+	// l8r
 	if (this->_request->getMethod() == "POST" && !cgi.has())
 	{
 		touchSession();
@@ -543,12 +569,14 @@ const std::string& Response::getNextChunk()
 		{
 			close(_file_fd);
 			_file_fd = -1;
+			_state = RESPONSE_DONE;
 		}
 		else if (bytes_read == -1 && errno != EINTR)
 		{
 			_keep_alive = false;
 			close(_file_fd);
 			_file_fd = -1;
+			_state = RESPONSE_DONE;
 		}
     }
     return _response_buffer;
@@ -655,6 +683,10 @@ int Response::getCgiStdinFd() const { return this->_cgi_stdin_fd; }
 
 int Response::getCgiStdoutFd() const { return this->_cgi_stdout_fd; }
 
+void Response::clearCgiStdinFd() { this->_cgi_stdin_fd = -1; }
+
+void Response::clearCgiStdoutFd() { this->_cgi_stdout_fd = -1; }
+
 namespace {
 	void pushKeyValue(std::vector<char *>& vec, const std::string& key, const std::string& val)
 	{
@@ -702,9 +734,13 @@ char**	Response::makeEnv() {
 	pushKeyValue(env_list, "REQUEST_METHOD", req->getMethod());
 	pushKeyValue(env_list, "QUERY_STRING", req->getQuery());
 	pushKeyValue(env_list, "CONTENT_TYPE", req->getHeader("content-type"));
-	pushKeyValue(env_list, "SCRIPT_NAME", req->getPath());
+	std::string script_name = req->getPath();
+	if (!this->_path_info.empty() && this->_path_info.length() < script_name.length())
+		script_name = script_name.substr(0, script_name.length() - this->_path_info.length());
+	pushKeyValue(env_list, "SCRIPT_NAME", script_name);
 	pushKeyValue(env_list, "SCRIPT_FILENAME", this->_cgi_script_path);
-	pushKeyValue(env_list, "PATH_INFO", "");
+	pushKeyValue(env_list, "PATH_INFO", this->_path_info);
+	pushKeyValue(env_list, "REQUEST_URI", req->getUri());
 	pushKeyValue(env_list, "SERVER_PROTOCOL", req->getVersion());
 	pushKeyValue(env_list, "GATEWAY_INTERFACE", "CGI/1.1");
 	pushKeyValue(env_list, "REDIRECT_STATUS", "200");
@@ -751,7 +787,7 @@ int Response::buildCgi()
 	int pipe_in[2];
 	int pipe_out[2];
 
-	if (pipe(pipe_in) == -1 || pipe(pipe_out) == -1)
+	if (pipe2(pipe_in, O_CLOEXEC) == -1 || pipe2(pipe_out, O_CLOEXEC) == -1)
 		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
 
 	std::size_t slash = this->_cgi_script_path.find_last_of('/');
@@ -851,7 +887,27 @@ void Response::finishCgi()
 		cgi_body = this->_cgi_output_buffer;
 	this->_body = cgi_body;
 	this->_status_code = HTTP::StatusCodes::OK;
-	this->_headers["Content-Type"] = "text/html";
+
+	std::istringstream header_stream(cgi_headers);
+	std::string header_line;
+	while (std::getline(header_stream, header_line))
+	{
+		if (!header_line.empty() && header_line[header_line.length() - 1] == '\r')
+			header_line = header_line.substr(0, header_line.length() - 1);
+		if (header_line.empty())
+			continue;
+		std::size_t colon = header_line.find(':');
+		if (colon == std::string::npos)
+			continue;
+		std::string key = header_line.substr(0, colon);
+		std::size_t value_start = header_line.find_first_not_of(" \t", colon + 1);
+		std::string value = (value_start == std::string::npos) ? "" : header_line.substr(value_start);
+		if (key == "Content-type" || key == "content-type")
+			key = "Content-Type";
+		this->_headers[key] = value;
+	}
+	if (this->_headers.find("Content-Type") == this->_headers.end())
+		this->_headers["Content-Type"] = "text/html";
 
 	std::stringstream ss_len;
 	ss_len << this->_body.length();

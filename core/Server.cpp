@@ -88,7 +88,7 @@ int Server::initSockets()
 
 void Server::initWorker()
 {
-    _epoll_fd = epoll_create(1);
+    _epoll_fd = epoll_create1(EPOLL_CLOEXEC);
     if (_epoll_fd == -1)
         throw std::runtime_error("Worker epoll_create failed");
 	// MAX CONNECTIONS MUST USE HERE BUT NEED TO TALK ABOUT WHERE DO WE GET IT
@@ -165,8 +165,34 @@ void Server::up()
 			}
 		}
 
+		for (std::vector<ServerClient*>::iterator it = _pending_free.begin(); it != _pending_free.end(); ++it)
+			_free_clients.push_back(*it);
+		_pending_free.clear();
+
 		checkCgiTimeouts();
     }
+}
+
+void Server::cleanupCgi(ServerClient* client)
+{
+	HTTP::Response &response = client->getResponse();
+
+	if (!response.isCgiPending())
+		return;
+
+	int in_fd = response.getCgiStdinFd();
+	int out_fd = response.getCgiStdoutFd();
+	if (in_fd != -1)
+	{
+		removeFromEpoll(in_fd);
+		close(in_fd);
+	}
+	if (out_fd != -1)
+	{
+		removeFromEpoll(out_fd);
+		close(out_fd);
+	}
+	response.abortCgi();
 }
 
 void Server::checkCgiTimeouts()
@@ -179,20 +205,7 @@ void Server::checkCgiTimeouts()
 		if (!response.isCgiPending() || !response.isCgiTimedOut(CGI_TIMEOUT_SECONDS))
 			continue;
 
-		int in_fd = response.getCgiStdinFd();
-		int out_fd = response.getCgiStdoutFd();
-		if (in_fd != -1)
-		{
-			removeFromEpoll(in_fd);
-			close(in_fd);
-		}
-		if (out_fd != -1)
-		{
-			removeFromEpoll(out_fd);
-			close(out_fd);
-		}
-
-		response.abortCgi();
+		cleanupCgi(client);
 		if (response.isReadyToSend())
 			modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
 	}
@@ -240,17 +253,16 @@ void Server::handleNewConnection(ServerListener* listener)
 
 void Server::disconnectClient(ServerClient* client)
 {
-    if (!client) return;
+    if (!client || client->getFd() == -1) return;
+
+	cleanupCgi(client);
 
 	int fd = client->getFd();
-	if (fd != -1)
-	{
-		removeFromEpoll(fd);
-		close(fd);
-    }
+	removeFromEpoll(fd);
+	close(fd);
 	_clients.erase(fd);
 	client->reset(-1, NULL);
-	_free_clients.push_back(client);
+	_pending_free.push_back(client);
 }
 
 void Server::handleClientRead(ServerClient* client)
@@ -304,10 +316,13 @@ void Server::handleClientWrite(ServerClient* client)
 void Server::handleCgiWrite(ServerClient *client)
 {
 	int fd = client->getResponse().getCgiStdinFd();
+	if (fd == -1)
+		return ;
 	if (client->getResponse().writeCgiBody(fd))
 	{
 		removeFromEpoll(fd);
 		close(fd);
+		client->getResponse().clearCgiStdinFd();
 	}
 }
 
@@ -321,6 +336,7 @@ void Server::handleCgiRead(ServerClient *client)
 	{
 		removeFromEpoll(fd);
 		close(fd);
+		client->getResponse().clearCgiStdoutFd();
 		client->getResponse().finishCgi();
 		if (client->getResponse().isReadyToSend())
 			modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());

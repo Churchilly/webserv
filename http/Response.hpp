@@ -45,6 +45,7 @@ namespace HTTP
 
 		std::string							_cgi_script_path;
 		std::string							_cgi_interpreter;
+		std::string							_path_info;
 		pid_t								_cgi_pid;
 		int									_cgi_stdin_fd;
 		int									_cgi_stdout_fd;
@@ -98,6 +99,8 @@ namespace HTTP
 		int getCgiStdinFd() const;
 		int getCgiStdoutFd() const;
 		pid_t getCgiPid() const;
+		void clearCgiStdinFd();
+		void clearCgiStdoutFd();
 
 		bool		writeCgiBody(int fd);
 		bool		readCgiOutput(int fd);

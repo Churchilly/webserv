@@ -35,6 +35,8 @@ void ServerListener::setupSocket(void)
 
 	if (flags == -1 || fcntl(_fd, F_SETFL, flags | O_NONBLOCK) == -1)
 		throw std::runtime_error("fcntl O_NONBLOCK failed");
+	if (fcntl(_fd, F_SETFD, FD_CLOEXEC) == -1)
+		throw std::runtime_error("fcntl FD_CLOEXEC failed");
 
 	struct sockaddr_in addr;
 
@@ -53,7 +55,8 @@ int ServerListener::acceptConnection(struct sockaddr_in* client_addr, socklen_t*
     if (client_fd == -1) return -1;
 
 	int flags = fcntl(client_fd, F_GETFL, 0);
-	if (flags == -1 || fcntl(client_fd, F_SETFL, flags | O_NONBLOCK) == -1)
+	if (flags == -1 || fcntl(client_fd, F_SETFL, flags | O_NONBLOCK) == -1
+		|| fcntl(client_fd, F_SETFD, FD_CLOEXEC) == -1)
 	{
 		close(client_fd);
 		return -1;
