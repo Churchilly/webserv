@@ -17,7 +17,7 @@ DirectiveRegistry::DirectiveRegistry() {
 
 	_registry["listen"]               = makeSchema(Directive::LISTEN, Directive::Simple, 1, 1);
 	_registry["alias"]                = makeSchema(Directive::ALIAS, Directive::Simple, 1, 1);
-	_registry["index"]                = makeSchema(Directive::INDEX, Directive::Simple, 0, ULONG_MAX);
+	_registry["index"]                = makeSchema(Directive::INDEX, Directive::Simple, 1, 1);
 	_registry["autoindex"]            = makeSchema(Directive::AUTOINDEX, Directive::Simple, 1, 1);
 	_registry["allow_methods"]        = makeSchema(Directive::ALLOW_METHODS, Directive::Simple, 1, ULONG_MAX);
 	_registry["client_max_body_size"] = makeSchema(Directive::CLIENT_MAX_BODY_SIZE, Directive::Simple, 1, 1);

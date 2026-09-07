@@ -34,9 +34,6 @@ ServerConfig	Builder::buildServer(const Directive* directive) {
 	return server;
 }
 
-/*	Only the first route holding a given path is ever reachable, since
-	matchRoute keeps the first longest match, so a duplicate is rejected the
-	way nginx rejects a duplicate location. */
 bool	Builder::hasRoute(const ServerConfig& server, const std::string& path) {
 	const std::vector<RouteConfig>& routes = server.getRoutes();
 
@@ -58,9 +55,6 @@ void	Builder::addRoute(ServerConfig& server, const Directive* directive) {
 	server.addRoute(route);
 }
 
-/*	A route path is a prefix matched against the request target, so it has to
-	start with '/': anything else could never match, and an empty one would be
-	indexed out of bounds by RouteConfig::matchRouteLength. */
 RouteConfig	Builder::buildRoute(const Directive* directive) {
 	RouteConfig	route;
 	const std::string& path = directive->getArgs()[0];
@@ -157,8 +151,8 @@ void	Builder::applyListen(ServerConfig& server, const Directive* directive) {
 }
 
 void Builder::applyServerNames(ServerConfig& server, const Directive* directive) {
-	const std::vector<std::string>&	args = directive->getArgs(); 
-	
+	const std::vector<std::string>&	args = directive->getArgs();
+
 	for (size_t index = 0; index < args.size(); index++) {
 		server.addServerName(args[index]);
 	}
@@ -200,14 +194,21 @@ void	Builder::applyErrorBlock(ServerConfig& server, const Directive* directive) 
 }
 
 void	Builder::applyAlias(RouteConfig& route, const Directive* directive) {
-	route.setAlias(directive->getArgs()[0]);
+	const std::string& path = directive->getArgs()[0];
+
+	if (path.empty()) {
+		throw BuilderException("'alias' path cannot be empty", directive->getLine());
+	}
+	route.setAlias(path);
 }
 
 void	Builder::applyIndex(RouteConfig& route, const Directive* directive) {
-	const std::vector<std::string>& args = directive->getArgs();
-	if (!args.empty()) {
-		route.setIndex(args[0]);
+	const std::string& file = directive->getArgs()[0];
+
+	if (file.empty()) {
+		throw BuilderException("'index' file name cannot be empty", directive->getLine());
 	}
+	route.setIndex(file);
 }
 
 void	Builder::applyAutoindex(RouteConfig& route, const Directive* directive) {
