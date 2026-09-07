@@ -155,7 +155,7 @@ int	Request::readLine(std::string &line, std::size_t max_length)
 	{
 		std::size_t	available = it->data.size() - it->offset;
 		
-		if (curr_offset >= available) // jmp to next chunk  
+		if (curr_offset >= available) // jmp to next chunk
 		{
 			curr_offset -= available;
 			continue;
