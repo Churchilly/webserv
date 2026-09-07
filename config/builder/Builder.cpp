@@ -162,7 +162,7 @@ void	Builder::applyClientMaxBodySize(ServerConfig& server, const Directive* dire
 	const std::string& arg = directive->getArgs()[0];
 	std::size_t	size = 0;
 
-	if (!Converter::isAllNum(arg) || !Converter::to(arg, size, Converter::intRange)) {
+	if (!Converter::isAllNum(arg) || !Converter::to(arg, size, Converter::bodySizeRange)) {
 		throw BuilderException(
 			"'client_max_body_size' expects a non-negative byte count", directive->getLine());
 	}

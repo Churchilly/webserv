@@ -1,6 +1,7 @@
 #ifndef CONVERTER_HPP
 # define CONVERTER_HPP
 
+# include <cstddef>
 # include <string>
 # include <sstream>
 
@@ -13,6 +14,7 @@ class Converter
 
 	public:
 		static bool intRange(long value);
+		static bool bodySizeRange(std::size_t value);
 		static bool ubyteRange(long value);
 		static bool portRange(long value);
 		static bool	StatusCodeRange(long value);

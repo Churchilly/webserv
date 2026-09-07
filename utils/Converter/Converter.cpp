@@ -4,6 +4,11 @@
 
 bool	Converter::intRange(long value) { return value >= INT_MIN && value <= INT_MAX; }
 
+/*	The byte count is stored as a size_t, so it has to be range checked as one:
+	handing it to a long predicate would convert it first, and every value past
+	LONG_MAX would wrap into the accepted range. */
+bool	Converter::bodySizeRange(std::size_t value) { return value <= (std::size_t)INT_MAX; }
+
 bool	Converter::ubyteRange(long value) { return value >= 0 && value <= 255; }
 
 bool	Converter::portRange(long value) { return value >= 1 && value <= 65535; }
