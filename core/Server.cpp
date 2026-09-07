@@ -278,6 +278,7 @@ void Server::handleClientRead(ServerClient* client)
 	if (client->getRequest().isComplete())
 	{
 		client->assignActiveConfig();
+		client->getRequest().init(client->getActiveConfig()->getClientMaxBodySize());
 		client->getResponse().init(&(client->getRequest()), client->getActiveConfig());
 		client->getResponse().process();
 		if (client->getResponse().isCgiPending())

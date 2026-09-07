@@ -88,7 +88,7 @@ void	Request::appendBodyData(const char *data, std::size_t size)
 {
 	if (size == 0)
 		return;
-	if (body_received + size > HTTP::Limits::MAX_BODY_SIZE)
+	if (body_received + size > this->max_body_size)
 		throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
 	if (body_expected > HTTP::Limits::MAX_BODY_IN_MEMORY
 		|| body_received + size > HTTP::Limits::MAX_BODY_IN_MEMORY)
@@ -160,7 +160,7 @@ int	Request::readLine(std::string &line, std::size_t max_length)
 			curr_offset -= available;
 			continue;
 		}
-		for (std::size_t i = it->offset; i < it->data.size(); ++i)
+		for (std::size_t i = it->offset + curr_offset; i < it->data.size(); ++i)
 		{
 
 			char c = it->data[i];
@@ -404,7 +404,7 @@ HTTP::Request::ParseState Request::getNextState(void)
 		{
 			content_length = content_length * 10 + (len_str[i] - '0');
 
-			if (content_length > HTTP::Limits::MAX_BODY_SIZE)
+			if (content_length > this->max_body_size)
 				throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
 		}
 
@@ -480,7 +480,7 @@ int Request::parseChunkedBody(void)
                     else if (c >= 'A' && c <= 'F') parsed_size += (c - 'A' + 10);
                     else throw HTTP::Exception(HTTP::StatusCodes::BAD_REQUEST);
                 }
-				if (body_received + parsed_size > HTTP::Limits::MAX_BODY_SIZE)
+				if (body_received + parsed_size > this->max_body_size)
 					throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
                 current_chunk_size = parsed_size;
                 current_chunk_bytes_read = 0;
@@ -563,7 +563,7 @@ int Request::parseChunkedBody(void)
 }
 
 // public
-Request::Request(void) : state(PARSE_REQUEST_LINE), input_size(0), header_search_offset(0), headers_total_size(0), header_count(0)
+Request::Request(void) : state(PARSE_REQUEST_LINE), input_size(0), header_search_offset(0), headers_total_size(0), header_count(0), max_body_size(-1)
 {
 	headers.reserve(HTTP::Limits::MAX_HEADER_COUNT);
 	body.clear();
@@ -586,6 +586,43 @@ Request::~Request(void)
 	}
 	if (!body_file_path.empty())
 		unlink(body_file_path.c_str());
+}
+
+void	Request::init(std::size_t max_body_size) {this->max_body_size = max_body_size;}
+
+// since no alloc in runtime use this after client connection ends
+void	Request::clear() 
+{
+	this->max_body_size = -1;
+	state = PARSE_REQUEST_LINE;
+	input_chunks.clear();
+	input_size = 0;
+	header_search_offset = 0;
+	method.clear();
+	uri.clear();
+	path.clear();
+	query.clear();
+	version.clear();
+	headers.clear();
+	headers_total_size = 0;
+	header_count = 0;
+	body.clear();
+	if (body_fd != -1)
+	{
+		close(body_fd);
+		body_fd = -1;
+	}
+	if (!body_file_path.empty())
+	{
+		unlink(body_file_path.c_str());
+		body_file_path.clear();
+	}
+	body_expected = 0;
+	body_received = 0;
+	body_on_disk = false;
+	chunk_state = CHUNK_SIZE;
+	current_chunk_size = 0;
+	current_chunk_bytes_read = 0;
 }
 
 void	Request::parse(const std::string &data)
@@ -681,37 +718,4 @@ bool Request::isBodyOnDisk(void) const { return body_on_disk; }
 
 bool Request::isComplete(void) const { return state == DONE; }
 
-// since no alloc in runtime use this after client connection ends
-void Request::clear(void)
-{
-	state = PARSE_REQUEST_LINE;
-	input_chunks.clear();
-	input_size = 0;
-	header_search_offset = 0;
-	method.clear();
-	uri.clear();
-	path.clear();
-	query.clear();
-	version.clear();
-	headers.clear();
-	headers_total_size = 0;
-	header_count = 0;
-	body.clear();
-	if (body_fd != -1)
-	{
-		close(body_fd);
-		body_fd = -1;
-	}
-	if (!body_file_path.empty())
-	{
-		unlink(body_file_path.c_str());
-		body_file_path.clear();
-	}
-	body_expected = 0;
-	body_received = 0;
-	body_on_disk = false;
-	chunk_state = CHUNK_SIZE;
-	current_chunk_size = 0;
-	current_chunk_bytes_read = 0;
-}
 

@@ -4,8 +4,7 @@ CXXFLAGS        = -Wall -Wextra -std=c++98 -I. -Icore -Ihttp -Iconfig -Iconfig/b
 NAME            = webserv
 OBJDIR          = obj
 
-INCLUDES        = CGI.hpp \
-                  core/Signal.hpp \
+INCLUDES        = core/Signal.hpp \
 				  core/Master.hpp \
                   core/Events.hpp \
                   core/Server.hpp \
@@ -31,7 +30,6 @@ INCLUDES        = CGI.hpp \
                   utils/ScopeGuard/ScopeGuard.hpp
 
 SRC             = main.cpp \
-                  CGI.cpp \
                   core/Signal.cpp \
                   core/Master.cpp \
                   core/Server.cpp \

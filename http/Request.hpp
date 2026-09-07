@@ -116,6 +116,8 @@ namespace HTTP
 		std::size_t headers_total_size;
 		std::size_t header_count;
 
+		std::size_t max_body_size;
+
 		void resetBodyStorage(void);
 		void closeBodyFile(void);
 		void openBodyFile(void);
@@ -149,8 +151,11 @@ namespace HTTP
 		Request(void);
 		~Request(void);
 
-		void parse(const std::string &data);
-		void parse(const char *data, std::size_t size);
+		void	init(std::size_t max_body_size);
+		void	clear();
+
+		void	parse(const std::string &data);
+		void	parse(const char *data, std::size_t size);
 
 		const std::string& getMethod(void) const;
 		const std::string& getUri(void) const;
@@ -165,7 +170,6 @@ namespace HTTP
 		bool isBodyOnDisk(void) const;
 		bool isComplete(void) const;
 
-		void	clear();
 
 	};
 }
