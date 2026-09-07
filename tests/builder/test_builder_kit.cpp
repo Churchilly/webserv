@@ -124,6 +124,106 @@ static void builder_kit_rejects_upload_enable_invalid_value()
 		Builder::BuilderException);
 }
 
+static void builder_kit_rejects_upload_enable_without_store()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route /a { upload_enable on; } }"),
+		Builder::BuilderException);
+}
+
+static void builder_kit_accepts_upload_enable_with_store_in_any_order()
+{
+	Config config = buildFrom(
+		"server { listen 127.0.0.1:8080; route /a { upload_store /tmp/up; upload_enable on; } }");
+
+	const RouteConfig& route = config.getServers()[0].getRoutes()[0];
+	ASSERT_EQ(route.getUploadEnable(), true);
+	ASSERT_EQ(route.getUploadStore().get(), std::string("/tmp/up"));
+}
+
+static void builder_kit_rejects_empty_upload_store()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route /a { upload_store \"\"; } }"),
+		Builder::BuilderException);
+}
+
+// A route path is what matchRouteLength() indexes into at request time, so an
+// empty path is not merely useless: RouteConfig::matchRouteLength reads
+// _path[_path.length() - 1], i.e. _path[npos], on every request.
+static void builder_kit_rejects_empty_route_path()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route \"\" { alias /var/www; } }"),
+		Builder::BuilderException);
+}
+
+// A path that does not start with '/' can never match a request target,
+// so it would be a silently dead route.
+static void builder_kit_rejects_route_path_without_leading_slash()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route foo { alias /var/www; } }"),
+		Builder::BuilderException);
+}
+
+static void builder_kit_accepts_absolute_route_path()
+{
+	Config config = buildFrom(
+		"server { listen 127.0.0.1:8080; route /foo/bar { alias /var/www; } }");
+
+	ASSERT_EQ(config.getServers()[0].getRoutes()[0].getPath(), std::string("/foo/bar"));
+}
+
+// Only the first route holding a path is ever reachable (matchRoute keeps the
+// first longest match), so a duplicate is rejected like nginx rejects a
+// duplicate location.
+static void builder_kit_rejects_duplicate_route_path()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route /a { alias /x; } route /a { alias /y; } }"),
+		Builder::BuilderException);
+}
+
+// The paths are per server: the same path in a second server is fine.
+static void builder_kit_accepts_same_route_path_in_another_server()
+{
+	Config config = buildFrom(
+		"server { listen 127.0.0.1:8080; route /a { alias /x; } }\n"
+		"server { listen 127.0.0.1:8081; route /a { alias /y; } }\n");
+
+	ASSERT_EQ(config.getServers().size(), (std::size_t)2);
+	ASSERT_EQ(config.getServers()[1].getRoutes()[0].getAlias().get(), std::string("/y"));
+}
+
+// An empty value sets the Optional instead of leaving it unset, so the route
+// would take the alias/index branch with nothing in it. Leaving the directive
+// out is the way to say "none".
+static void builder_kit_rejects_empty_alias()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route /a { alias \"\"; } }"),
+		Builder::BuilderException);
+}
+
+static void builder_kit_rejects_empty_index()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route /a { index \"\"; } }"),
+		Builder::BuilderException);
+}
+
+// Omitting them is still fine: both stay unset.
+static void builder_kit_accepts_route_without_alias_or_index()
+{
+	Config config = buildFrom(
+		"server { listen 127.0.0.1:8080; route /a { autoindex on; } }");
+
+	const RouteConfig& route = config.getServers()[0].getRoutes()[0];
+	ASSERT_FALSE(route.getAlias().has());
+	ASSERT_FALSE(route.getIndex().has());
+}
+
 static void builder_kit_rejects_unknown_method()
 {
 	ASSERT_THROW(buildFrom(
@@ -159,11 +259,64 @@ static void builder_kit_rejects_redirect_invalid_status()
 		Builder::BuilderException);
 }
 
+static void builder_kit_rejects_redirect_non_3xx_status()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route /old { redirect 500 /new; } }"),
+		Builder::BuilderException);
+}
+
+// 308 is a redirect nginx would accept, but HTTP::Status has no reason phrase
+// for it, so the builder rejects it rather than emitting "308 I'm a teapot".
+static void builder_kit_rejects_redirect_unsupported_3xx_status()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route /old { redirect 308 /new; } }"),
+		Builder::BuilderException);
+}
+
+static void builder_kit_accepts_every_redirect_code()
+{
+	const char*	codes[] = { "301", "302" };
+
+	for (std::size_t i = 0; i < 2; ++i) {
+		std::string	src = std::string("server { listen 127.0.0.1:8080; route /old { redirect ")
+			+ codes[i] + " /new; } }";
+		Config	config = buildFrom(src);
+
+		ASSERT_TRUE(config.getServers()[0].getRoutes()[0].getRedirect().has());
+	}
+}
+
 static void builder_kit_rejects_body_size_non_numeric()
 {
 	ASSERT_THROW(buildFrom(
 		"server { listen 127.0.0.1:8080; client_max_body_size big; }"),
 		Builder::BuilderException);
+}
+
+// The byte count is a size_t: checking it through a long predicate would let
+// everything past LONG_MAX wrap into the accepted range.
+static void builder_kit_rejects_body_size_overflowing_size_t()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; client_max_body_size 18446744073709551615; }"),
+		Builder::BuilderException);
+}
+
+static void builder_kit_rejects_body_size_above_upper_bound()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; client_max_body_size 4294967296; }"),
+		Builder::BuilderException);
+}
+
+static void builder_kit_accepts_body_size_at_upper_bound()
+{
+	Config config = buildFrom(
+		"server { listen 127.0.0.1:8080; client_max_body_size 2147483647; }");
+
+	ASSERT_EQ(config.getServers()[0].getClientMaxBodySize(), (std::size_t)2147483647);
 }
 
 // ============================================================================
@@ -201,12 +354,29 @@ int main()
 	RUN(builder_kit_rejects_invalid_ip);
 	RUN(builder_kit_rejects_autoindex_invalid_value);
 	RUN(builder_kit_rejects_upload_enable_invalid_value);
+	RUN(builder_kit_rejects_upload_enable_without_store);
+	RUN(builder_kit_accepts_upload_enable_with_store_in_any_order);
+	RUN(builder_kit_rejects_empty_upload_store);
+	RUN(builder_kit_rejects_empty_route_path);
+	RUN(builder_kit_rejects_route_path_without_leading_slash);
+	RUN(builder_kit_accepts_absolute_route_path);
+	RUN(builder_kit_rejects_duplicate_route_path);
+	RUN(builder_kit_accepts_same_route_path_in_another_server);
+	RUN(builder_kit_rejects_empty_alias);
+	RUN(builder_kit_rejects_empty_index);
+	RUN(builder_kit_accepts_route_without_alias_or_index);
 	RUN(builder_kit_rejects_unknown_method);
 	RUN(builder_kit_rejects_cgi_extension_without_dot);
 	RUN(builder_kit_rejects_status_out_of_range);
 	RUN(builder_kit_rejects_status_non_numeric);
 	RUN(builder_kit_rejects_redirect_invalid_status);
+	RUN(builder_kit_rejects_redirect_non_3xx_status);
+	RUN(builder_kit_rejects_redirect_unsupported_3xx_status);
+	RUN(builder_kit_accepts_every_redirect_code);
 	RUN(builder_kit_rejects_body_size_non_numeric);
+	RUN(builder_kit_rejects_body_size_overflowing_size_t);
+	RUN(builder_kit_rejects_body_size_above_upper_bound);
+	RUN(builder_kit_accepts_body_size_at_upper_bound);
 
 	// end to end
 	RUN(config_kit_builds_from_default_conf);

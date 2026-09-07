@@ -88,7 +88,7 @@ static void parser_kit_parses_all_simple_directives_in_route()
 		"route /files {\n"
 		"alias /var/www/files;\n"
 		"autoindex on;\n"
-		"index index.html index.htm;\n"
+		"index index.html;\n"
 		"allow_methods GET POST DELETE;\n"
 		"upload_enable on;\n"
 		"upload_store /tmp/uploads;\n"
@@ -103,7 +103,7 @@ static void parser_kit_parses_all_simple_directives_in_route()
 			.child(route().arg("/files")
 				.child(alias().arg("/var/www/files"))
 				.child(autoindex().arg("on"))
-				.child(indexDirective().arg("index.html").arg("index.htm"))
+				.child(indexDirective().arg("index.html"))
 				.child(allowMethods().arg("GET").arg("POST").arg("DELETE"))
 				.child(uploadEnable().arg("on"))
 				.child(uploadStore().arg("/tmp/uploads"))));
@@ -409,6 +409,26 @@ static void parser_kit_rejects_listen_extra_args()
 	ASSERT_THROW(kit.parse(), Parser::ParserException);
 }
 
+// RouteConfig carries a single index file, so the schema takes exactly one
+// argument rather than silently dropping the extra ones.
+static void parser_kit_rejects_index_extra_args()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080; route /a { index index.html index.htm; } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
+static void parser_kit_rejects_index_without_args()
+{
+	ParserTestKit kit;
+
+	kit.source("server { listen 8080; route /a { index; } }");
+
+	ASSERT_THROW(kit.parse(), Parser::ParserException);
+}
+
 static void parser_kit_rejects_upload_enable_without_args()
 {
 	ParserTestKit kit;
@@ -464,6 +484,8 @@ int main()
 	RUN(parser_kit_rejects_listen_inside_route);
 	RUN(parser_kit_rejects_top_level_route);
 	RUN(parser_kit_rejects_listen_extra_args);
+	RUN(parser_kit_rejects_index_extra_args);
+	RUN(parser_kit_rejects_index_without_args);
 	RUN(parser_kit_rejects_upload_enable_without_args);
 	RUN(parser_kit_rejects_allow_methods_empty);
 	RUN(parser_kit_rejects_route_without_path);
