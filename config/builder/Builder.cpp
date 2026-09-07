@@ -56,6 +56,11 @@ RouteConfig	Builder::buildRoute(const Directive* directive) {
 					children[i]->getLine());
 		}
 	}
+
+	if (route.getUploadEnable() && !route.getUploadStore().has()) {
+		throw BuilderException(
+			"'upload_enable on' requires 'upload_store'", directive->getLine());
+	}
 	return route;
 }
 
@@ -233,7 +238,13 @@ void	Builder::applyUploadEnable(RouteConfig& route, const Directive* directive) 
 }
 
 void	Builder::applyUploadStore(RouteConfig& route, const Directive* directive) {
-	route.setUploadStore(directive->getArgs()[0]);
+	const std::string& path = directive->getArgs()[0];
+
+	if (path.empty()) {
+		throw BuilderException(
+			"'upload_store' path cannot be empty", directive->getLine());
+	}
+	route.setUploadStore(path);
 }
 
 Builder::~Builder() {}
