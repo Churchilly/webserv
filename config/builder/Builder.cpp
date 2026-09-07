@@ -205,9 +205,9 @@ void	Builder::applyRedirect(RouteConfig& route, const Directive* directive) {
 	const std::vector<std::string>& args = directive->getArgs();
 	Redirect	redirect;
 
-	if (!Converter::isAllNum(args[0]) || !Converter::to(args[0], redirect.status, Converter::StatusCodeRange)) {
+	if (!Converter::isAllNum(args[0]) || !Converter::to(args[0], redirect.status, Converter::isRedirectCode)) {
 		throw BuilderException(
-			"'redirect' expects a valid status code (300-599)", directive->getLine());
+			"'redirect' expects 301 or 302", directive->getLine());
 	}
 	if (args[1].empty()) {
 		throw BuilderException(

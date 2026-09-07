@@ -16,6 +16,7 @@ class Converter
 		static bool ubyteRange(long value);
 		static bool portRange(long value);
 		static bool	StatusCodeRange(long value);
+		static bool	isRedirectCode(long value);
 
 		template <typename T, typename F>
 		static bool	to(const std::string& str, T& out, F func) {

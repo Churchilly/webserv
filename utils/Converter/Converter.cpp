@@ -10,6 +10,14 @@ bool	Converter::portRange(long value) { return value >= 1 && value <= 65535; }
 
 bool	Converter::StatusCodeRange(long value) { return value >= 300 && value <= 599; }
 
+// nginx accepts a redirect target for 301, 302, 303, 307 and 308
+// (ngx_http_rewrite_module, 'return code URL'). We only allow the two codes
+// HTTP::Status carries a reason phrase for; the rest would go out as
+// "308 I'm a teapot", since getReason() falls back to 418 on a miss.
+bool	Converter::isRedirectCode(long value) {
+	return value == 301 || value == 302;
+}
+
 bool	Converter::isAllNum(const std::string& str)
 {
 	if (str.empty()) {
