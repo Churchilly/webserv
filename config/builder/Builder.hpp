@@ -13,9 +13,11 @@ class Builder
 
 		static bool	isValidIPv4(const std::string& str);
 		static bool	toOnOff(const Directive* directive);
+		static bool	hasRoute(const ServerConfig& server, const std::string& path);
 
 		ServerConfig	buildServer(const Directive* directive);
 		RouteConfig		buildRoute(const Directive* directive);
+		void			addRoute(ServerConfig& server, const Directive* directive);
 
 		void	applyListen(ServerConfig& server, const Directive* directive);
 		void	applyClientMaxBodySize(ServerConfig& server, const Directive* directive);

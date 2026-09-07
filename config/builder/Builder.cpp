@@ -23,7 +23,7 @@ ServerConfig	Builder::buildServer(const Directive* directive) {
 			case Directive::LISTEN:               applyListen(server, children[i]); break;
 			case Directive::CLIENT_MAX_BODY_SIZE: applyClientMaxBodySize(server, children[i]); break;
 			case Directive::ERROR_BLOCK:          applyErrorBlock(server, children[i]); break;
-			case Directive::ROUTE:                server.addRoute(buildRoute(children[i])); break;
+			case Directive::ROUTE:                addRoute(server, children[i]); break;
 			case Directive::SERVER_NAME:		  applyServerNames(server, children[i]);break;
 			default:
 				throw BuilderException(
@@ -34,10 +34,41 @@ ServerConfig	Builder::buildServer(const Directive* directive) {
 	return server;
 }
 
+/*	Only the first route holding a given path is ever reachable, since
+	matchRoute keeps the first longest match, so a duplicate is rejected the
+	way nginx rejects a duplicate location. */
+bool	Builder::hasRoute(const ServerConfig& server, const std::string& path) {
+	const std::vector<RouteConfig>& routes = server.getRoutes();
+
+	for (std::size_t i = 0; i < routes.size(); ++i) {
+		if (routes[i].getPath() == path) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void	Builder::addRoute(ServerConfig& server, const Directive* directive) {
+	RouteConfig	route = buildRoute(directive);
+
+	if (hasRoute(server, route.getPath())) {
+		throw BuilderException(
+			"duplicate route '" + route.getPath() + "'", directive->getLine());
+	}
+	server.addRoute(route);
+}
+
+/*	A route path is a prefix matched against the request target, so it has to
+	start with '/': anything else could never match, and an empty one would be
+	indexed out of bounds by RouteConfig::matchRouteLength. */
 RouteConfig	Builder::buildRoute(const Directive* directive) {
 	RouteConfig	route;
+	const std::string& path = directive->getArgs()[0];
 
-	route.setPath(directive->getArgs()[0]);
+	if (path.empty() || path[0] != '/') {
+		throw BuilderException("'route' path must start with '/'", directive->getLine());
+	}
+	route.setPath(path);
 
 	const std::vector<Directive*>& children = directive->getChildren();
 	for (std::size_t i = 0; i < children.size(); ++i) {
