@@ -27,11 +27,12 @@ std::string	Response::translateURI(const std::string& uri, const RouteConfig* ro
 	{
 		std::string alias_path = route->getAlias().get();
 		std::string route_path = route->getPath();
-		std::string suffix = uri.substr(route_path.length());
+		std::string suffix = (route_path.length() <= uri.length())
+			? uri.substr(route_path.length()) : std::string();
 		
 		if (!alias_path.empty() && alias_path[alias_path.length() - 1] == '/' && !suffix.empty() && suffix[0] == '/')
 			suffix = suffix.substr(1);
-		else if (!alias_path.empty() && alias_path[alias_path.length() - 1] != '/' && (suffix.empty() || suffix[0] != '/'))
+		else if (!alias_path.empty() && alias_path[alias_path.length() - 1] != '/' && !suffix.empty() && suffix[0] != '/')
 			alias_path += "/";
 		return alias_path + suffix;
 	}
@@ -106,40 +107,6 @@ namespace {
 		if (extension == ".ico") return "image/x-icon";
 		if (extension == ".pdf") return "application/pdf";
 		else return "application/octet-stream"; // unknown
-	}
-
-	// this function is dogshit. dont use it.
-	// its not even right
-	std::string nameForUpload(const std::string& path)
-	{
-		int suffix = 0;
-		int density = 100; // should be in 10^n format
-		int max_search = 2147483648 / density - (2147483648 % density);
-		
-		std::stringstream ss;
-
-		while (suffix < max_search - 1)
-		{
-			ss.str(path);
-			if (suffix != 0)
-				ss << suffix;
-			if (access(ss.str().c_str(), F_OK) == 0)
-				suffix += density;
-			else
-			{
-				if (suffix == 0 || density == 1)
-					break;
-				suffix -= density;
-				density /= 10;
-				suffix += density;
-			}
-		}
-		if (!(suffix < max_search - 1))
-			throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
-		if (suffix == 0)
-			return path;
-		else
-			return ss.str();
 	}
 }
 
@@ -431,7 +398,9 @@ void Response::process()
 	if (!route)
 		throw HTTP::Exception(HTTP::StatusCodes::NOT_FOUND);
 	if (!route->isMethodAllowed(_request->getMethod()))
+	{
 		throw HTTP::Exception(HTTP::StatusCodes::METHOD_NOT_ALLOWED);
+	}
 	if (route->getRedirect().has())
 	{
 		const Redirect &redir = route->getRedirect().get();
@@ -739,7 +708,7 @@ char**	Response::makeEnv() {
 		script_name = script_name.substr(0, script_name.length() - this->_path_info.length());
 	pushKeyValue(env_list, "SCRIPT_NAME", script_name);
 	pushKeyValue(env_list, "SCRIPT_FILENAME", this->_cgi_script_path);
-	pushKeyValue(env_list, "PATH_INFO", req->getPath());
+	pushKeyValue(env_list, "PATH_INFO", this->_path_info);
 	pushKeyValue(env_list, "REQUEST_URI", req->getUri());
 	pushKeyValue(env_list, "SERVER_PROTOCOL", req->getVersion());
 	pushKeyValue(env_list, "GATEWAY_INTERFACE", "CGI/1.1");
@@ -851,8 +820,8 @@ void	Response::abortCgi()
 void Response::finishCgi()
 {
 	int status;
-	waitpid(this->_cgi_pid, &status, 0);
-	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+	pid_t reaped = waitpid(this->_cgi_pid, &status, WNOHANG);
+	if (reaped == this->_cgi_pid && (!WIFEXITED(status) || WEXITSTATUS(status) != 0))
 	{
 		this->buildErrorResponse(HTTP::StatusCodes::INTERNAL_ERROR);
 		return ;
@@ -888,6 +857,8 @@ void Response::finishCgi()
 	this->_body = cgi_body;
 	this->_status_code = HTTP::StatusCodes::OK;
 
+	bool has_status = false;
+	bool has_location = false;
 	std::istringstream header_stream(cgi_headers);
 	std::string header_line;
 	while (std::getline(header_stream, header_line))
@@ -904,8 +875,20 @@ void Response::finishCgi()
 		std::string value = (value_start == std::string::npos) ? "" : header_line.substr(value_start);
 		if (key == "Content-type" || key == "content-type")
 			key = "Content-Type";
+		if (key == "Status" || key == "status")
+		{
+			int code = std::atoi(value.c_str());
+			if (code >= 100 && code <= 599)
+				this->_status_code = code;
+			has_status = true;
+			continue;
+		}
+		if (key == "Location" || key == "location")
+			has_location = true;
 		this->_headers[key] = value;
 	}
+	if (!has_status && has_location)
+		this->_status_code = HTTP::StatusCodes::FOUND;
 	if (this->_headers.find("Content-Type") == this->_headers.end())
 		this->_headers["Content-Type"] = "text/html";
 

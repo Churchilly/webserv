@@ -155,12 +155,14 @@ int	Request::readLine(std::string &line, std::size_t max_length)
 	{
 		std::size_t	available = it->data.size() - it->offset;
 		
-		if (curr_offset >= available) // jmp to next chunk  
+		if (curr_offset >= available) // jmp to next chunk
 		{
 			curr_offset -= available;
 			continue;
 		}
-		for (std::size_t i = it->offset; i < it->data.size(); ++i)
+		std::size_t start = it->offset + curr_offset;
+		curr_offset = 0;
+		for (std::size_t i = start; i < it->data.size(); ++i)
 		{
 
 			char c = it->data[i];
