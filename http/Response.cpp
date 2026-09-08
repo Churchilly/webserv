@@ -108,6 +108,15 @@ namespace {
 		if (extension == ".pdf") return "application/pdf";
 		else return "application/octet-stream"; // unknown
 	}
+
+	// script-like extensions that must never be served as plain source
+	// when no cgi_pass claims them for this route
+	bool isScriptExtension(const std::string& extension)
+	{
+		return extension == ".php" || extension == ".py" || extension == ".pl"
+			|| extension == ".cgi" || extension == ".sh" || extension == ".rb"
+			|| extension == ".asp" || extension == ".aspx" || extension == ".jsp";
+	}
 }
 
 void	Response::writeBodyTo(int fd)
@@ -154,6 +163,8 @@ bool	Response::readCgiOutput(int fd)
 		this->_cgi_output_buffer.append(buf, n);
 		return false;
 	}
+	if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+		return false;
 	return true;
 }
 
@@ -497,6 +508,8 @@ void Response::process()
 		if (this->_request->isBodyOnDisk())
 		{
 			int fd = open(this->_request->getBodyFilePath().c_str(), O_RDONLY);
+			if (fd == -1)
+				throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
 			char buf[8192];
 			ssize_t n;
 			while ((n = read(fd, buf, sizeof(buf))) > 0)
@@ -511,7 +524,10 @@ void Response::process()
 		return ;
 	}
 	// if cgi options arent written just give the source code like nginx XD
-	// no exception
+	// no exception -- except for script-like extensions, which must never
+	// leak their source when no cgi_pass claims them
+	if (isScriptExtension(extension))
+		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
 	if (_request->getMethod() == "GET")
 		handleGet(path, status);
 	else if (_request->getMethod() == "POST")
@@ -756,8 +772,14 @@ int Response::buildCgi()
 	int pipe_in[2];
 	int pipe_out[2];
 
-	if (pipe2(pipe_in, O_CLOEXEC) == -1 || pipe2(pipe_out, O_CLOEXEC) == -1)
+	if (pipe2(pipe_in, O_CLOEXEC) == -1)
 		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+	if (pipe2(pipe_out, O_CLOEXEC) == -1)
+	{
+		close(pipe_in[0]);
+		close(pipe_in[1]);
+		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+	}
 
 	std::size_t slash = this->_cgi_script_path.find_last_of('/');
 	std::string script_dir = this->_cgi_script_path.substr(0, slash);
