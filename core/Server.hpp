@@ -11,6 +11,9 @@
 
 # define MAX_CONNECTIONS 4096
 # define CGI_TIMEOUT_SECONDS 60
+/*	How long a half-closed connection is given to send its FIN before we stop
+	waiting and close anyway. nginx's lingering_timeout is 5 s. */
+# define LINGERING_TIMEOUT_SECONDS 5
 
 class Server
 {
@@ -39,6 +42,9 @@ private:
 	void		reapCgiChildren(void);
 	void		cleanupCgi(ServerClient* client);
 	void        disconnectClient(ServerClient* client);
+	void		startLingeringClose(ServerClient* client);
+	void		handleLingeringClient(ServerClient* client, uint32_t revents);
+	void		checkLingeringTimeouts(void);
 
 public:
 	Server(const Config& config);

@@ -1,10 +1,11 @@
 #include "ServerClient.hpp"
 #include <sys/socket.h>
 #include <unistd.h>
-#include <cerrno>
+#include <ctime>
 #include <iostream>
 
-ServerClient::ServerClient() : _fd(-1), _port_configs(NULL), _active_config(NULL)
+ServerClient::ServerClient() : _fd(-1), _port_configs(NULL), _active_config(NULL),
+	_last_activity_time(0), _lingering(false)
 {
 	this->_cgi_context.type = SOCKET_CGI;
 	_context.type = SOCKET_CLIENT;
@@ -23,6 +24,7 @@ ServerClient::~ServerClient(void)
 
 void ServerClient::resetKeepAlive()
 {
+	_lingering = false;
 	_active_config = NULL;
 	_request.clear();
 	_response.clear();
@@ -30,6 +32,8 @@ void ServerClient::resetKeepAlive()
 // also init
 void ServerClient::reset(int new_fd, const std::vector<const ServerConfig*>* valid_configs)
 {
+	_lingering = false;
+	_last_activity_time = 0;
 	_active_config = NULL;
 	_port_configs = valid_configs;	
 	_fd = new_fd;
@@ -58,6 +62,43 @@ bool ServerClient::writeResponse(void)
 	if (bytes_sent <= 0) return false;
 	_response.updateBytesSent(static_cast<std::size_t>(bytes_sent));
 	return true;
+}
+
+/*	Half-close: the response is already in the kernel's send buffer, and this
+	puts a FIN behind it so the peer sees a complete message. The read side
+	stays open on purpose -- closing it now is what sends an RST and destroys
+	the response the peer has not read yet. */
+void ServerClient::startLingering(void)
+{
+	if (_fd == -1)
+		return;
+	::shutdown(_fd, SHUT_WR);
+	_lingering = true;
+	_last_activity_time = static_cast<long>(time(NULL));
+}
+
+bool ServerClient::isLingering(void) const { return _lingering; }
+
+bool ServerClient::lingerExpired(long timeout_seconds) const
+{
+	return (static_cast<long>(time(NULL)) - _last_activity_time) >= timeout_seconds;
+}
+
+/*	One recv per readiness event, straight into the bin. The bytes are the tail
+	of a request already answered (a body cut short by 413, say), so parsing
+	them would only throw again.
+
+	Returns true once the peer's FIN has been read, which is the only point at
+	which close() is guaranteed not to produce an RST. A negative return is not
+	distinguishable from "would block" without errno, so it simply leaves the
+	client lingering; the deadline in Server::checkLingeringTimeouts is what
+	bounds the wait. */
+bool ServerClient::drainAndDiscard(void)
+{
+	char	scratch[8192];
+
+	ssize_t	n = recv(_fd, scratch, sizeof(scratch), 0);
+	return (n == 0);
 }
 
 void ServerClient::assignActiveConfig()
