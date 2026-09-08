@@ -10,7 +10,7 @@
 # include "ServerClient.hpp"
 
 # define MAX_CONNECTIONS 4096
-# define CGI_TIMEOUT_SECONDS 10
+# define CGI_TIMEOUT_SECONDS 60
 
 class Server
 {

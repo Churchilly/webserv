@@ -134,8 +134,6 @@ namespace {
 		else return "application/octet-stream"; // unknown
 	}
 
-	// script-like extensions that must never be served as plain source
-	// when no cgi_pass claims them for this route
 	bool isScriptExtension(const std::string& extension)
 	{
 		return extension == ".php" || extension == ".py" || extension == ".pl"
@@ -604,8 +602,7 @@ void Response::process()
 	touchSession();
 
 	// if cgi options arent written just give the source code like nginx XD
-	// no exception -- except for script-like extensions, which must never
-	// leak their source when no cgi_pass claims them
+	// no exception
 	if (isScriptExtension(extension))
 		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
 	if (_request->getMethod() == "GET")
