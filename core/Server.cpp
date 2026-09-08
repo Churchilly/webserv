@@ -170,6 +170,7 @@ void Server::up()
 		_pending_free.clear();
 
 		checkCgiTimeouts();
+		reapCgiChildren();
     }
 }
 
@@ -177,7 +178,7 @@ void Server::cleanupCgi(ServerClient* client)
 {
 	HTTP::Response &response = client->getResponse();
 
-	if (!response.isCgiPending())
+	if (!response.isCgiPending() && !response.isCgiReaping())
 		return;
 
 	int in_fd = response.getCgiStdinFd();
@@ -193,6 +194,27 @@ void Server::cleanupCgi(ServerClient* client)
 		close(out_fd);
 	}
 	response.abortCgi();
+}
+
+/*	Picks up responses whose CGI closed stdout before the child was reapable.
+	Without this pass those children stay <defunct> for the life of the worker,
+	and a non-zero CGI exit is never noticed. */
+void Server::reapCgiChildren()
+{
+	for (std::map<int, ServerClient*>::iterator it = _clients.begin(); it != _clients.end(); ++it)
+	{
+		ServerClient *client = it->second;
+		HTTP::Response &response = client->getResponse();
+
+		if (!response.isCgiReaping())
+			continue;
+		if (response.isCgiTimedOut(CGI_TIMEOUT_SECONDS))
+			response.abortCgi();
+		else if (!response.finishCgi())
+			continue;
+		if (response.isReadyToSend())
+			modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
+	}
 }
 
 void Server::checkCgiTimeouts()
@@ -275,10 +297,20 @@ void Server::handleClientRead(ServerClient* client)
 		return;
 	}
 
+	/*	Headers are in but the body has not been touched yet: resolve the server
+		and route now so the effective cap is installed before the body is
+		buffered, then let the parser consume what is already in hand. */
+	if (client->getRequest().needsBodyLimit())
+	{
+		client->assignActiveConfig();
+		client->getRequest().init(
+			client->getActiveConfig()->resolveMaxBodySize(client->getRequest().getPath()));
+		client->getRequest().resume();
+	}
+
 	if (client->getRequest().isComplete())
 	{
 		client->assignActiveConfig();
-		client->getRequest().init(client->getActiveConfig()->getClientMaxBodySize());
 		client->getResponse().init(&(client->getRequest()), client->getActiveConfig());
 		client->getResponse().process();
 		if (client->getResponse().isCgiPending())
@@ -338,8 +370,7 @@ void Server::handleCgiRead(ServerClient *client)
 		removeFromEpoll(fd);
 		close(fd);
 		client->getResponse().clearCgiStdoutFd();
-		client->getResponse().finishCgi();
-		if (client->getResponse().isReadyToSend())
+		if (client->getResponse().finishCgi() && client->getResponse().isReadyToSend())
 			modifyEpoll(client->getFd(), EPOLLOUT, client->getContext());
 	}
 }

@@ -75,6 +75,7 @@ RouteConfig	Builder::buildRoute(const Directive* directive) {
 			case Directive::CGI_PASS:      applyCgiPass(route, children[i]); break;
 			case Directive::UPLOAD_ENABLE: applyUploadEnable(route, children[i]); break;
 			case Directive::UPLOAD_STORE:  applyUploadStore(route, children[i]); break;
+			case Directive::CLIENT_MAX_BODY_SIZE: applyClientMaxBodySize(route, children[i]); break;
 			default:
 				throw BuilderException(
 					"unhandled directive '" + Directive::typeName(children[i]->getType()) + "' in route block",
@@ -158,7 +159,7 @@ void Builder::applyServerNames(ServerConfig& server, const Directive* directive)
 	}
 }
 
-void	Builder::applyClientMaxBodySize(ServerConfig& server, const Directive* directive) {
+std::size_t	Builder::parseBodySize(const Directive* directive) {
 	const std::string& arg = directive->getArgs()[0];
 	std::size_t	size = 0;
 
@@ -166,7 +167,15 @@ void	Builder::applyClientMaxBodySize(ServerConfig& server, const Directive* dire
 		throw BuilderException(
 			"'client_max_body_size' expects a non-negative byte count", directive->getLine());
 	}
-	server.setClientMaxBodySize(size);
+	return size;
+}
+
+void	Builder::applyClientMaxBodySize(ServerConfig& server, const Directive* directive) {
+	server.setClientMaxBodySize(parseBodySize(directive));
+}
+
+void	Builder::applyClientMaxBodySize(RouteConfig& route, const Directive* directive) {
+	route.setClientMaxBodySize(parseBodySize(directive));
 }
 
 void	Builder::applyErrorBlock(ServerConfig& server, const Directive* directive) {

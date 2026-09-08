@@ -6,6 +6,7 @@ RouteConfig::RouteConfig() :
 	_alias(),
 	_upload_store(),
 	_index(),
+	_clientMaxBodySize(),
 	_redirect(),
 	_allowedMethods(),
 	_autoindex(false),
@@ -17,6 +18,7 @@ RouteConfig::RouteConfig(const RouteConfig &other) :
 	_alias(other._alias),
 	_upload_store(other._upload_store),
 	_index(other._index),
+	_clientMaxBodySize(other._clientMaxBodySize),
 	_redirect(other._redirect),
 	_allowedMethods(other._allowedMethods),
 	_autoindex(other._autoindex),
@@ -31,6 +33,7 @@ RouteConfig &RouteConfig::operator=(const RouteConfig &other) {
 		_allowedMethods = other._allowedMethods;
 		_upload_store   = other._upload_store;
 		_index          = other._index;
+		_clientMaxBodySize = other._clientMaxBodySize;
 		_redirect       = other._redirect;
 		_autoindex      = other._autoindex;
 		_upload_enable  = other._upload_enable;
@@ -42,6 +45,7 @@ const	std::string& RouteConfig::getPath() const { return _path; }
 const	Optional<std::string>& RouteConfig::getAlias() const { return _alias; }
 const	Optional<std::string>& RouteConfig::getUploadStore() const { return _upload_store; }
 const	Optional<std::string>& RouteConfig::getIndex() const { return _index; }
+const	Optional<std::size_t>& RouteConfig::getClientMaxBodySize() const { return _clientMaxBodySize; }
 
 const	Optional<Redirect>& RouteConfig::getRedirect() const { return _redirect; }
 
@@ -54,6 +58,7 @@ void	RouteConfig::setAutoindex(bool autoindex) { _autoindex = autoindex; }
 void	RouteConfig::setUploadEnable(bool uploadEnable) { _upload_enable = uploadEnable; }
 void	RouteConfig::setUploadStore(const std::string& uploadStore) { _upload_store.set(uploadStore); }
 void	RouteConfig::setIndex(const std::string& index) { _index.set(index); }
+void	RouteConfig::setClientMaxBodySize(std::size_t size) { _clientMaxBodySize.set(size); }
 void	RouteConfig::setRedirect(const Redirect& redirect) { _redirect.set(redirect); }
 
 void	RouteConfig::addCgi(const std::string& extension, const std::string& handler) { _cgi[extension] = handler; }

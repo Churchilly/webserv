@@ -399,13 +399,16 @@ HTTP::Request::ParseState Request::getNextState(void)
 				throw HTTP::Exception(HTTP::StatusCodes::BAD_REQUEST);
 		}
 
+		/*	The cap is not known yet at this point; init() applies it to
+			body_expected. Only guard against a value that would wrap size_t. */
 		std::size_t content_length = 0;
 		for (std::size_t i = 0; i < len_str.length(); i++)
 		{
-			content_length = content_length * 10 + (len_str[i] - '0');
+			std::size_t digit = static_cast<std::size_t>(len_str[i] - '0');
 
-			if (content_length > this->max_body_size)
+			if (content_length > (static_cast<std::size_t>(-1) - digit) / 10)
 				throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
+			content_length = content_length * 10 + digit;
 		}
 
 		if (content_length != 0)
@@ -563,7 +566,7 @@ int Request::parseChunkedBody(void)
 }
 
 // public
-Request::Request(void) : state(PARSE_REQUEST_LINE), input_size(0), header_search_offset(0), headers_total_size(0), header_count(0), max_body_size(-1)
+Request::Request(void) : state(PARSE_REQUEST_LINE), input_size(0), header_search_offset(0), headers_total_size(0), header_count(0), max_body_size(-1), limit_ready(false)
 {
 	headers.reserve(HTTP::Limits::MAX_HEADER_COUNT);
 	body.clear();
@@ -588,12 +591,28 @@ Request::~Request(void)
 		unlink(body_file_path.c_str());
 }
 
-void	Request::init(std::size_t max_body_size) {this->max_body_size = max_body_size;}
+void	Request::init(std::size_t max_body_size)
+{
+	this->max_body_size = max_body_size;
+	this->limit_ready = true;
+	/*	Content-Length came in with the headers, so an oversized body can be
+		refused before a single byte of it is read off the socket. */
+	if (this->body_expected > this->max_body_size)
+		throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
+}
+
+bool	Request::needsBodyLimit(void) const
+{
+	return !limit_ready && (state == PARSE_BODY || state == PARSE_CHUNKED_BODY);
+}
+
+void	Request::resume(void) { runParseLoop(); }
 
 // since no alloc in runtime use this after client connection ends
 void	Request::clear() 
 {
 	this->max_body_size = -1;
+	this->limit_ready = false;
 	state = PARSE_REQUEST_LINE;
 	input_chunks.clear();
 	input_size = 0;
@@ -637,6 +656,11 @@ void	Request::parse(const char *data, std::size_t size)
 	if (state < PARSE_BODY && input_size > HTTP::Limits::MAX_UNPARSED_BUFFER)
 		throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
 
+	runParseLoop();
+}
+
+void	Request::runParseLoop(void)
+{
 	while (state != DONE)
 	{
 		switch (state)
@@ -648,9 +672,11 @@ void	Request::parse(const char *data, std::size_t size)
 			if (parseHeaders()) return ;
 			break;
 		case PARSE_BODY:
+			if (!limit_ready) return ;
 			if (parseBody()) return ;
 			break;
 		case PARSE_CHUNKED_BODY:
+			if (!limit_ready) return ;
 			if (parseChunkedBody()) return ;
 			break;
 		case DONE:

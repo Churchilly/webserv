@@ -53,6 +53,18 @@ const RouteConfig* ServerConfig::matchRoute(const std::string& uri) const
 	return best_match;
 }
 
+std::size_t	ServerConfig::resolveMaxBodySize(const RouteConfig* route) const
+{
+	if (route && route->getClientMaxBodySize().has())
+		return route->getClientMaxBodySize().get();
+	return _clientMaxBodySize;
+}
+
+std::size_t	ServerConfig::resolveMaxBodySize(const std::string& uri) const
+{
+	return resolveMaxBodySize(matchRoute(uri));
+}
+
 void	ServerConfig::addListen(const Listen& listen) { _listens.push_back(listen); }
 void	ServerConfig::addRoute(const RouteConfig& route) { _routes.push_back(route); }
 void	ServerConfig::addErrorPage(int code, const std::string& path) { _errorPages[code] = path; }

@@ -117,6 +117,10 @@ namespace HTTP
 		std::size_t header_count;
 
 		std::size_t max_body_size;
+		/*	The cap depends on the matched server/route, which is only known once
+			the headers are in. Parsing therefore stops at the body until the
+			caller installs the limit via init(). */
+		bool		limit_ready;
 
 		void resetBodyStorage(void);
 		void closeBodyFile(void);
@@ -146,6 +150,7 @@ namespace HTTP
 		// body
 		int parseBody(void);
 		int parseChunkedBody(void);
+		void runParseLoop(void);
 
 	public:
 		Request(void);
@@ -153,6 +158,12 @@ namespace HTTP
 
 		void	init(std::size_t max_body_size);
 		void	clear();
+
+		/*	True once the headers are parsed but the body cap has not been
+			installed yet: the caller must resolve the config and call init(). */
+		bool	needsBodyLimit(void) const;
+		/*	Continue parsing already-buffered input after init(). */
+		void	resume(void);
 
 		void	parse(const std::string &data);
 		void	parse(const char *data, std::size_t size);

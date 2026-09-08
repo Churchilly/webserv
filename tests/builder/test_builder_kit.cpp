@@ -319,6 +319,38 @@ static void builder_kit_accepts_body_size_at_upper_bound()
 	ASSERT_EQ(config.getServers()[0].getClientMaxBodySize(), (std::size_t)2147483647);
 }
 
+// A route may narrow (or widen) the server-wide cap; resolveMaxBodySize is the
+// single place that knows the fallback rule.
+static void builder_kit_route_overrides_body_size()
+{
+	Config config = buildFrom(
+		"server { listen 127.0.0.1:8080; client_max_body_size 1000;"
+		" route /small { client_max_body_size 100; }"
+		" route /big { client_max_body_size 2000; }"
+		" route /inherits { autoindex on; } }");
+	const ServerConfig& server = config.getServers()[0];
+
+	ASSERT_EQ(server.resolveMaxBodySize("/small"), (std::size_t)100);
+	ASSERT_EQ(server.resolveMaxBodySize("/big"), (std::size_t)2000);
+	ASSERT_EQ(server.resolveMaxBodySize("/inherits"), (std::size_t)1000);
+}
+
+// No route matches at all -> the server-wide value still applies.
+static void builder_kit_body_size_falls_back_without_route()
+{
+	Config config = buildFrom(
+		"server { listen 127.0.0.1:8080; client_max_body_size 1000; }");
+
+	ASSERT_EQ(config.getServers()[0].resolveMaxBodySize("/anything"), (std::size_t)1000);
+}
+
+static void builder_kit_rejects_route_body_size_non_numeric()
+{
+	ASSERT_THROW(buildFrom(
+		"server { listen 127.0.0.1:8080; route / { client_max_body_size big; } }"),
+		Builder::BuilderException);
+}
+
 // ============================================================================
 // END TO END — file -> Parser -> Builder -> Config
 // ============================================================================
@@ -373,6 +405,9 @@ int main()
 	RUN(builder_kit_rejects_redirect_non_3xx_status);
 	RUN(builder_kit_rejects_redirect_unsupported_3xx_status);
 	RUN(builder_kit_accepts_every_redirect_code);
+	RUN(builder_kit_route_overrides_body_size);
+	RUN(builder_kit_body_size_falls_back_without_route);
+	RUN(builder_kit_rejects_route_body_size_non_numeric);
 	RUN(builder_kit_rejects_body_size_non_numeric);
 	RUN(builder_kit_rejects_body_size_overflowing_size_t);
 	RUN(builder_kit_rejects_body_size_above_upper_bound);

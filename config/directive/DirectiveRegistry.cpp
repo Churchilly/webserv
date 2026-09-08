@@ -10,7 +10,8 @@ DirectiveRegistry::DirectiveRegistry() {
 
 	_registry["route"] = makeSchema(Directive::ROUTE, Directive::Block, 1, 1,
 		Directive::ALIAS | Directive::INDEX | Directive::AUTOINDEX | Directive::ALLOW_METHODS |
-		Directive::REDIRECT | Directive::CGI_PASS | Directive::UPLOAD_ENABLE | Directive::UPLOAD_STORE);
+		Directive::REDIRECT | Directive::CGI_PASS | Directive::UPLOAD_ENABLE | Directive::UPLOAD_STORE |
+		Directive::CLIENT_MAX_BODY_SIZE);
 
 	_registry["error"] = makeSchema(Directive::ERROR_BLOCK, Directive::Block, 0, 0,
 		Directive::STATUS, Directive::STATUS);

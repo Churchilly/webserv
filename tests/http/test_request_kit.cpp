@@ -38,6 +38,10 @@ namespace
 		return feedExpectCode(req, parts);
 	}
 
+	/*	Govde ayristirmasi, sinir kurulana kadar bekler (Request::init).
+		Sinirin kendisini sinamayan testler icin sinirsiz deger. */
+	const std::size_t NO_LIMIT = static_cast<std::size_t>(-1);
+
 	std::vector<std::string> split2(const std::string& data, std::size_t at)
 	{
 		std::vector<std::string> parts;
@@ -72,6 +76,8 @@ static void ok_parses_body_with_content_length()
 {
 	HTTP::Request req;
 
+	req.init(NO_LIMIT);
+
 	ASSERT_EQ(0, feedExpectCode(req,
 		"POST /x HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n\r\nhello"));
 	ASSERT_TRUE(req.isComplete());
@@ -81,6 +87,8 @@ static void ok_parses_body_with_content_length()
 static void ok_parses_chunked_body()
 {
 	HTTP::Request req;
+
+	req.init(NO_LIMIT);
 
 	ASSERT_EQ(0, feedExpectCode(req,
 		"POST /x HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: chunked\r\n\r\n"
@@ -183,6 +191,8 @@ static void bug_K1_every_split_position_parses_identically()
 static void bug_K1_chunked_body_split_at_cr()
 {
 	HTTP::Request req;
+
+	req.init(NO_LIMIT);
 	std::string data =
 		"POST /x HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: chunked\r\n\r\n"
 		"5\r\nhello\r\n0\r\n\r\n";
@@ -331,6 +341,57 @@ static void bug_O15_absolute_form_target_is_accepted()
 	ASSERT_EQ(std::string("/index.html"), req.getPath());
 }
 
+/*	Govde siniri: init() ile kurulur, Content-Length basliktan bilindigi
+	icin govde okunmadan once reddedilir. */
+
+static void ok_body_limit_rejects_oversized_content_length()
+{
+	HTTP::Request req;
+
+	req.init(4);
+	ASSERT_EQ(HTTP::StatusCodes::PAYLOAD_TOO_LARGE, feedExpectCode(req,
+		"POST /x HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n\r\nhello"));
+}
+
+static void ok_body_limit_accepts_body_at_limit()
+{
+	HTTP::Request req;
+
+	req.init(5);
+	ASSERT_EQ(0, feedExpectCode(req,
+		"POST /x HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n\r\nhello"));
+	ASSERT_TRUE(req.isComplete());
+	ASSERT_EQ(std::string("hello"), req.getBody());
+}
+
+static void ok_body_limit_rejects_oversized_chunked()
+{
+	HTTP::Request req;
+
+	// Chunked'da uzunluk onceden bilinmez; sinir parca parca uygulanir.
+	req.init(4);
+	ASSERT_EQ(HTTP::StatusCodes::PAYLOAD_TOO_LARGE, feedExpectCode(req,
+		"POST /x HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: chunked\r\n\r\n"
+		"5\r\nhello\r\n0\r\n\r\n"));
+}
+
+static void ok_parse_pauses_until_body_limit_is_set()
+{
+	HTTP::Request req;
+
+	// init() cagrilmadan govde ayristirilmaz: istek yarim kalir.
+	ASSERT_EQ(0, feedExpectCode(req,
+		"POST /x HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n\r\nhello"));
+	ASSERT_TRUE(!req.isComplete());
+	ASSERT_TRUE(req.needsBodyLimit());
+
+	// Sinir kurulunca tamponlanmis baytlarla devam eder.
+	req.init(NO_LIMIT);
+	req.resume();
+	ASSERT_TRUE(req.isComplete());
+	ASSERT_EQ(std::string("hello"), req.getBody());
+}
+
 /* ------------------------------------------------------------------ */
 
 int main(void)
@@ -342,6 +403,10 @@ int main(void)
 	RUN(ok_rejects_duplicate_content_length);
 	RUN(ok_rejects_content_length_with_transfer_encoding);
 	RUN(ok_http10_without_host_is_accepted);
+	RUN(ok_body_limit_rejects_oversized_content_length);
+	RUN(ok_body_limit_accepts_body_at_limit);
+	RUN(ok_body_limit_rejects_oversized_chunked);
+	RUN(ok_parse_pauses_until_body_limit_is_set);
 
 	std::cout << "\n-- hata ispat testleri (bugun [F] = hata dogrulandi) --\n";
 	RUN(bug_K1_request_line_split_at_cr);

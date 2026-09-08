@@ -14,6 +14,7 @@ class Builder
 		static bool	isValidIPv4(const std::string& str);
 		static bool	toOnOff(const Directive* directive);
 		static bool	hasRoute(const ServerConfig& server, const std::string& path);
+		static std::size_t	parseBodySize(const Directive* directive);
 
 		ServerConfig	buildServer(const Directive* directive);
 		RouteConfig		buildRoute(const Directive* directive);
@@ -32,6 +33,7 @@ class Builder
 		void	applyCgiPass(RouteConfig& route, const Directive* directive);
 		void	applyUploadEnable(RouteConfig& route, const Directive* directive);
 		void	applyUploadStore(RouteConfig& route, const Directive* directive);
+		void	applyClientMaxBodySize(RouteConfig& route, const Directive* directive);
 
 	public:
 		Builder();

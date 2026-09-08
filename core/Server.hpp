@@ -36,6 +36,7 @@ private:
 	void		handleCgiRead(ServerClient *client);
 	void		handleCgiWrite(ServerClient *client);
 	void		checkCgiTimeouts(void);
+	void		reapCgiChildren(void);
 	void		cleanupCgi(ServerClient* client);
 	void        disconnectClient(ServerClient* client);
 

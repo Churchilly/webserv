@@ -25,6 +25,7 @@ namespace HTTP
 			RESPONSE_STATIC_BUILDING,
 			RESPONSE_CGI_WAITING,
 			RESPONSE_CGI_BUILDING,
+			RESPONSE_CGI_REAPING,
 			RESPONSE_READY,
 			RESPONSE_SENDING, // this is for big things
 			RESPONSE_DONE
@@ -49,6 +50,7 @@ namespace HTTP
 		pid_t								_cgi_pid;
 		int									_cgi_stdin_fd;
 		int									_cgi_stdout_fd;
+		int									_cgi_body_fd;
 		std::string							_cgi_body_buffer;
 		std::size_t							_cgi_body_sent;
 		std::string							_cgi_output_buffer;
@@ -70,6 +72,7 @@ namespace HTTP
 		void		handleDelete(const std::string& path);
 		void		handlePost(const std::string& path, const RouteConfig* route);
 		void		serveAutoindex(const std::string& path, const std::string& uri);
+		void		handleCgi(const std::string& path, const std::string& interpreter);
 		void		writeBodyTo(int fd);
 		void		touchSession();
 		// add cgi here dont need another class ithink
@@ -77,6 +80,7 @@ namespace HTTP
 		char**	makeEnv();
 		char**	makeArg();
 		int		buildCgi();
+		void	closeCgiBodyFd();
 
 	public:
 		Response();
@@ -96,6 +100,7 @@ namespace HTTP
 		bool		shouldCloseConnection() const;
 
 		bool isCgiPending() const;
+		bool isCgiReaping() const;
 		int getCgiStdinFd() const;
 		int getCgiStdoutFd() const;
 		pid_t getCgiPid() const;
@@ -105,7 +110,7 @@ namespace HTTP
 		bool		writeCgiBody(int fd);
 		bool		readCgiOutput(int fd);
 
-		void		finishCgi();
+		bool		finishCgi();
 		bool		isCgiTimedOut(int timeout_seconds) const;
 		void		abortCgi();
 	};
