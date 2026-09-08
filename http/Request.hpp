@@ -57,7 +57,6 @@ namespace HTTP
 		std::size_t offset;
 		RequestInputChunk(void) : offset(0) {}
 	};
-	// TODO: TALK ABOUT IT!! WHICH LIMITS SHOULD WE USE CONFIG ALSO HAVE ITS LIMITS
 	namespace Limits
 	{
 		const std::size_t MAX_REQUEST_LINE = 8192;            // 8 KB

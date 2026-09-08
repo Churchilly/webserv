@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <sstream>
 #include <cerrno>
+#include <cstring>
 #include <dirent.h>
 #include <vector>
 #include <string.h>
@@ -34,6 +35,9 @@ namespace
 	/*	Sized to the pipe buffer: a bigger read would only sit in our stack
 		waiting for the child to drain the pipe. */
 	const std::size_t	CGI_STREAM_CHUNK = 65536;
+
+	/*	How much of _body is copied into the send buffer at a time. */
+	const std::size_t	SEND_CHUNK = 65536;
 }
 
 
@@ -88,6 +92,7 @@ void	Response::handleTrace(void)
 	_status_code = HTTP::StatusCodes::OK; 
 	_headers["Content-Type"] = "message/http";
 	std::size_t total_content_length = echoed_request_headers.length();
+	_body = echoed_request_headers;
 	if (_request->isBodyOnDisk())
 	{
 		_file_fd = open(_request->getBodyFilePath().c_str(), O_RDONLY);
@@ -103,17 +108,13 @@ void	Response::handleTrace(void)
 	else
 	{
 		total_content_length += _request->getBody().length();
-		_body = echoed_request_headers + _request->getBody();
+		_body += _request->getBody();
 	}
 
 	std::stringstream ss_len;
 	ss_len << total_content_length;
 	_headers["Content-Length"] = ss_len.str();
 	buildHeaders();
-	if (_request->isBodyOnDisk())
-		_response_buffer += echoed_request_headers;
-	else
-		_response_buffer += _body;
 	_state = RESPONSE_READY;
 }
 
@@ -142,8 +143,29 @@ namespace {
 			|| extension == ".cgi" || extension == ".sh" || extension == ".rb"
 			|| extension == ".asp" || extension == ".aspx" || extension == ".jsp";
 	}
+
+	/*	Blocking write to a regular file: absorbs a short write and reports a
+		real failure instead of silently truncating. A zero return ends the loop
+		too, so a stalled fd cannot spin here forever. */
+	bool writeAll(int fd, const char *data, std::size_t size)
+	{
+		std::size_t written = 0;
+		while (written < size)
+		{
+			ssize_t n = write(fd, data + written, size - written);
+			if (n <= 0)
+				return false;
+			written += static_cast<std::size_t>(n);
+		}
+		return true;
+	}
 }
 
+/*	Copies the request body into the upload destination. Both ends are regular
+	files -- the spill file and the target -- so this stays a straight blocking
+	copy; there is nothing useful for poll to report on a regular fd. What it
+	must not do is discard the results: every write here used to go unchecked,
+	so a full disk truncated the upload and the client still got 201 Created. */
 void	Response::writeBodyTo(int fd)
 {
 	if (this->_request->isBodyOnDisk())
@@ -156,62 +178,86 @@ void	Response::writeBodyTo(int fd)
 		}
 		char buf[8192];
 		ssize_t n;
-		while ((n = read(src, buf, sizeof(buf))) > 0)
-			write(fd, buf, n);
+		bool failed = false;
+		while (!failed && (n = read(src, buf, sizeof(buf))) > 0)
+			failed = !writeAll(fd, buf, static_cast<std::size_t>(n));
+		if (n < 0)
+			failed = true;
 		close(src);
+		if (failed)
+		{
+			close(fd);
+			throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+		}
 	}
 	else
 	{
 		const std::string &body = this->_request->getBody();
-		write(fd, body.data(), body.size());
+		if (!writeAll(fd, body.data(), body.size()))
+		{
+			close(fd);
+			throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+		}
 	}
 }
 
 /*	_cgi_body_buffer doubles as the staging area for the streamed case: it holds
 	one chunk of the spill file at a time, so it never exceeds CGI_STREAM_CHUNK.
 	A body small enough to have stayed in memory has no file behind it and simply
-	sits in the same buffer whole. Returns true once the child has the lot. */
+	sits in the same buffer whole. Returns true once the child has the lot.
+
+	Exactly one write per call: this used to loop until a write failed, so every
+	write after the first was unpolled and the loop used the failure itself as
+	its exit condition. Now it writes what the one EPOLLOUT it was handed says
+	it may, and returns to the event loop. epoll is level-triggered here, so an
+	unfinished body simply wakes us again. */
 bool	Response::writeCgiBody(int fd)
 {
-	while (true)
+	if (this->_cgi_body_sent >= this->_cgi_body_buffer.length())
 	{
-		if (this->_cgi_body_sent >= this->_cgi_body_buffer.length())
+		if (this->_cgi_body_fd == -1)
+			return true;
+
+		char	chunk[CGI_STREAM_CHUNK];
+		ssize_t	n = read(this->_cgi_body_fd, chunk, sizeof(chunk));
+		if (n <= 0)
 		{
-			if (this->_cgi_body_fd == -1)
-				return true;
-
-			char	chunk[CGI_STREAM_CHUNK];
-			ssize_t	n = read(this->_cgi_body_fd, chunk, sizeof(chunk));
-			if (n <= 0)
-			{
-				closeCgiBodyFd();
-				return true;
-			}
-			this->_cgi_body_buffer.assign(chunk, static_cast<std::size_t>(n));
-			this->_cgi_body_sent = 0;
+			closeCgiBodyFd();
+			return true;
 		}
-
-		ssize_t written = write(fd, this->_cgi_body_buffer.data() + this->_cgi_body_sent,
-				this->_cgi_body_buffer.length() - this->_cgi_body_sent);
-		/*	The pipe is full, or the child is gone. Either way we stop and wait
-			for the next EPOLLOUT; a child that never drains is caught by the CGI
-			timeout rather than by inspecting errno here. */
-		if (written <= 0)
-			return false;
-		this->_cgi_body_sent += static_cast<std::size_t>(written);
+		this->_cgi_body_buffer.assign(chunk, static_cast<std::size_t>(n));
+		this->_cgi_body_sent = 0;
 	}
+
+	ssize_t written = write(fd, this->_cgi_body_buffer.data() + this->_cgi_body_sent,
+			this->_cgi_body_buffer.length() - this->_cgi_body_sent);
+	/*	The pipe is full, or the child is gone. Either way we stop and wait
+		for the next EPOLLOUT; a child that never drains is caught by the CGI
+		timeout rather than by inspecting errno here. */
+	if (written <= 0)
+		return false;
+	this->touchCgiActivity();
+	this->_cgi_body_sent += static_cast<std::size_t>(written);
+
+	/*	An in-memory body has no file behind it, so a buffer drained to the end
+		is the whole body: say so now rather than burning another wakeup on it. */
+	if (this->_cgi_body_sent >= this->_cgi_body_buffer.length()
+		&& this->_cgi_body_fd == -1)
+		return true;
+	return false;
 }
 
 bool	Response::readCgiOutput(int fd)
 {
-	char buf[8192];
+	char buf[CGI_STREAM_CHUNK];
 	ssize_t n = read(fd, buf, sizeof(buf));
 	if (n > 0)
 	{
+		this->touchCgiActivity();
 		this->_cgi_output_buffer.append(buf, n);
 		return false;
 	}
-	if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+	if (n < 0)
 		return false;
 	return true;
 }
@@ -277,8 +323,6 @@ void	Response::handlePost(const std::string& path, const RouteConfig* route)
 	ss_len << this->_body.length();
 	this->_headers["Content-Length"] = ss_len.str();
 	buildHeaders();
-	
-	this->_response_buffer += this->_body;
 	this->_state = RESPONSE_READY;
 }
 
@@ -314,7 +358,6 @@ void	Response::serveAutoindex(const std::string& path, const std::string& uri)
 	ss_len << this->_body.length();
 	this->_headers["Content-Length"] = ss_len.str();
 	buildHeaders();
-	this->_response_buffer += this->_body;
 	this->_state = RESPONSE_READY;
 }
 
@@ -324,9 +367,9 @@ void	Response::serveAutoindex(const std::string& path, const std::string& uri)
 //public
 Response::Response()
     : _request(NULL), _config(NULL), _status_code(200), _keep_alive(true),
-      _state(RESPONSE_INIT), _file_fd(-1), _file_size(0), _bytes_sent(0),
+      _state(RESPONSE_INIT), _body_sent(0), _file_fd(-1), _file_size(0), _bytes_sent(0),
       _cgi_pid(-1), _cgi_stdin_fd(-1), _cgi_stdout_fd(-1), _cgi_body_fd(-1), _cgi_body_sent(0),
-      _cgi_start_time(0), _visit_count(0)
+      _cgi_last_activity(0), _visit_count(0)
 { _response_buffer.reserve(4096); }
 
 Response::~Response()
@@ -348,6 +391,8 @@ void	Response::init(const Request *req, const ServerConfig *conf)
 	_file_fd = -1;
 	_file_size = 0;
 	_bytes_sent = 0;
+	releaseBuffer(_body);
+	_body_sent = 0;
 	this->_cgi_pid = -1;
 	this->_cgi_stdin_fd = -1;
 	this->_cgi_stdout_fd = -1;
@@ -355,7 +400,7 @@ void	Response::init(const Request *req, const ServerConfig *conf)
 	this->_cgi_body_fd = -1;
 	releaseBuffer(this->_cgi_output_buffer);
 	releaseBuffer(this->_cgi_body_buffer);
-	this->_cgi_start_time = 0;
+	this->_cgi_last_activity = 0;
 	this->_session_id.clear();
 	this->_visit_count = 0;
 	this->_path_info.clear();
@@ -395,6 +440,7 @@ void	Response::clear()
 	releaseBuffer(_response_buffer);
 	_file_size = 0;
 	_bytes_sent = 0;
+	_body_sent = 0;
 	_state = RESPONSE_INIT;
 }
 
@@ -468,7 +514,7 @@ void	Response::handleCgi(const std::string& path, const std::string& interpreter
 	{
 		this->_cgi_body_fd = open(this->_request->getBodyFilePath().c_str(), O_RDONLY);
 		if (this->_cgi_body_fd == -1)
-			throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+			Logger::warn("DIAG500 cgi-open-body errno=" + std::string(std::strerror(errno))), throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
 	}
 	else
 		this->_cgi_body_buffer = this->_request->getBody();
@@ -624,6 +670,20 @@ const std::string& Response::getNextChunk()
 	if (!_response_buffer.empty())
 		return _response_buffer;
 
+	/*	The body is handed out a slice at a time instead of being concatenated
+		onto the header buffer. Appending it cost a full copy of the body, and
+		then updateBytesSent() erase()d from the front of that copy on every
+		send -- quadratic in the size of the body. A 100 MB CGI response now
+		exists once, in _body, and is read out of it in place. */
+	if (_body_sent < _body.length())
+	{
+		std::size_t remaining = _body.length() - _body_sent;
+		std::size_t chunk = (remaining < SEND_CHUNK) ? remaining : SEND_CHUNK;
+		_response_buffer.assign(_body, _body_sent, chunk);
+		_body_sent += chunk;
+		return _response_buffer;
+	}
+
     if (_file_fd != -1 && _state == RESPONSE_SENDING)
     {
 		char read_buf[32768];
@@ -636,7 +696,7 @@ const std::string& Response::getNextChunk()
 			_file_fd = -1;
 			_state = RESPONSE_DONE;
 		}
-		else if (bytes_read == -1 && errno != EINTR)
+		else if (bytes_read == -1)
 		{
 			_keep_alive = false;
 			close(_file_fd);
@@ -659,7 +719,7 @@ void Response::updateBytesSent(std::size_t bytes)
 	if (_state == RESPONSE_READY)
 		_state = RESPONSE_SENDING;
 
-	if (_response_buffer.empty() && _file_fd == -1)
+	if (_response_buffer.empty() && _file_fd == -1 && _body_sent >= _body.length())
 		_state = RESPONSE_DONE;
 }
 
@@ -673,10 +733,11 @@ void Response::buildErrorResponse(int code)
         _file_fd = -1;
     }
     _headers.clear();
-    _response_buffer.clear();
-    _body.clear();
+    releaseBuffer(_response_buffer);
+    releaseBuffer(_body);
     _file_size = 0;
     _bytes_sent = 0;
+    _body_sent = 0;
     if (code >= 400 && code != 404)
         _keep_alive = false;
     else
@@ -723,8 +784,7 @@ void Response::buildErrorResponse(int code)
     std::stringstream ss_len;
     ss_len << _body.length();
     _headers["Content-Length"] = ss_len.str();
-    buildHeaders(); 
-	this->_response_buffer += this->_body;
+    buildHeaders();
 
     _state = RESPONSE_READY;
 }
@@ -745,6 +805,12 @@ void	Response::closeCgiBodyFd()
 		close(this->_cgi_body_fd);
 		this->_cgi_body_fd = -1;
 	}
+}
+
+/*	Every byte that moves in either direction pushes the CGI deadline out. */
+void	Response::touchCgiActivity()
+{
+	this->_cgi_last_activity = time(NULL);
 }
 
 bool Response::isCgiReaping() const { return (this->_state == RESPONSE_CGI_REAPING); }
@@ -864,12 +930,12 @@ int Response::buildCgi()
 	int pipe_out[2];
 
 	if (pipe2(pipe_in, O_CLOEXEC) == -1)
-		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+		Logger::warn("DIAG500 pipe_in errno=" + std::string(std::strerror(errno))), throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
 	if (pipe2(pipe_out, O_CLOEXEC) == -1)
 	{
 		close(pipe_in[0]);
 		close(pipe_in[1]);
-		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+		Logger::warn("DIAG500 pipe_out errno=" + std::string(std::strerror(errno))), throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
 	}
 
 	std::size_t slash = this->_cgi_script_path.find_last_of('/');
@@ -882,7 +948,7 @@ int Response::buildCgi()
 		close(pipe_in[1]);
 		close(pipe_out[0]);
 		close(pipe_out[1]);
-		throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
+		Logger::warn("DIAG500 fork errno=" + std::string(std::strerror(errno))), throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
 	}
 	if (pid == 0)
 	{
@@ -911,16 +977,23 @@ int Response::buildCgi()
 	this->_cgi_pid = pid;
 	this->_cgi_stdin_fd = pipe_in[1];
 	this->_cgi_stdout_fd = pipe_out[0];
-	this->_cgi_start_time = time(NULL);
+	this->_cgi_last_activity = time(NULL);
 
 	return 0;
 }
 
+/*	An idle timeout, not a deadline. Stamped at fork and refreshed by every
+	successful read or write, so it measures how long the child has been silent.
+	Measuring total run time instead killed CGIs that were streaming a large
+	body perfectly well -- the tester's 20 concurrent 100 MB POSTs took longer
+	than the 10 s budget and every one of them came back 504. After stdout hits
+	EOF there is no I/O left to stamp, which is deliberate: a child that will
+	not exit is then killed 10 s after it stopped talking. */
 bool	Response::isCgiTimedOut(int timeout_seconds) const
 {
 	if (this->_cgi_pid == -1)
 		return false;
-	return (time(NULL) - this->_cgi_start_time) >= timeout_seconds;
+	return (time(NULL) - this->_cgi_last_activity) >= timeout_seconds;
 }
 
 void	Response::abortCgi()
@@ -989,16 +1062,22 @@ bool Response::finishCgi()
 	}
 
 	std::string cgi_headers;
-	std::string cgi_body;
 
+	/*	The child's output used to exist four times over at this point: the raw
+		buffer, the substr into cgi_body, the copy into _body, and the append
+		into _response_buffer -- 400 MB of live heap for a 100 MB response, and
+		the memory pressure that created was a large part of why the server
+		missed its own CGI deadline. erase() shuffles the bytes down in place,
+		swap() is a pointer exchange, and getNextChunk() reads out of _body
+		rather than copying it, so the body now exists exactly once. */
 	if (sep != std::string::npos)
 	{
 		cgi_headers = this->_cgi_output_buffer.substr(0, sep);
-		cgi_body = this->_cgi_output_buffer.substr(sep + sep_len);
+		this->_cgi_output_buffer.erase(0, sep + sep_len);
 	}
-	else
-		cgi_body = this->_cgi_output_buffer;
-	this->_body = cgi_body;
+	this->_body.swap(this->_cgi_output_buffer);
+	releaseBuffer(this->_cgi_output_buffer);
+	this->_body_sent = 0;
 	this->_status_code = HTTP::StatusCodes::OK;
 
 	bool has_status = false;
@@ -1041,7 +1120,6 @@ bool Response::finishCgi()
 	this->_headers["Content-Length"] = ss_len.str();
 
 	buildHeaders();
-	this->_response_buffer += this->_body;
 	this->_state = RESPONSE_READY;
 	return true;
 }

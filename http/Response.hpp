@@ -38,6 +38,7 @@ namespace HTTP
 		ResponseState						_state;
 		std::map<std::string, std::string>	_headers;
 		std::string							_body;
+		std::size_t							_body_sent;
 	
 		int									_file_fd; // if file_fd = -1 look _body for data if it have an fd look here for data to send
 		std::size_t							_file_size;
@@ -54,7 +55,7 @@ namespace HTTP
 		std::string							_cgi_body_buffer;
 		std::size_t							_cgi_body_sent;
 		std::string							_cgi_output_buffer;
-		time_t								_cgi_start_time;
+		time_t								_cgi_last_activity;
 
 		std::string							_session_id;
 		int									_visit_count;
@@ -81,6 +82,7 @@ namespace HTTP
 		char**	makeArg();
 		int		buildCgi();
 		void	closeCgiBodyFd();
+		void	touchCgiActivity();
 
 	public:
 		Response();

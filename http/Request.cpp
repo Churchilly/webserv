@@ -4,10 +4,12 @@
 #include <cctype>
 #include <algorithm>
 #include <cstdio>
-#include <cerrno>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sstream>
+#include "Logger.hpp"
+#include <cstring>
+#include "Converter.hpp"
 
 using HTTP::Request;
 
@@ -61,8 +63,6 @@ void	Request::openBodyFile(void)
 		body_fd = open(body_file_path.c_str(), O_CREAT | O_RDWR | O_EXCL, 0600);
 		if (body_fd != -1)
 			file_created = true;
-		else if (errno != EEXIST)
-            throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
     }
 
 	body_on_disk = true;
@@ -73,11 +73,7 @@ void	Request::openBodyFile(void)
 		{
 			ssize_t result = write(body_fd, body.data() + written, body.size() - written);
 			if (result < 0)
-			{
-				if (errno == EINTR)
-					continue;
 				throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
-			}
 			written += static_cast<std::size_t>(result);
 		}
 		body.clear();
@@ -103,11 +99,7 @@ void	Request::appendBodyData(const char *data, std::size_t size)
 		{
 			ssize_t result = write(body_fd, data + written, size - written);
 			if (result < 0)
-			{
-				if (errno == EINTR)
-					continue;
 				throw HTTP::Exception(HTTP::StatusCodes::INTERNAL_ERROR);
-			}
 			written += static_cast<std::size_t>(result);
 		}
 	}

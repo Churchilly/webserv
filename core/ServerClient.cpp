@@ -44,12 +44,7 @@ bool ServerClient::readData(void)
 	char buffer[8192];
     
 	ssize_t bytes_read = recv(_fd, buffer, sizeof(buffer), 0);
-	if (bytes_read == 0) return false; 
-	else if (bytes_read < 0)
-	{
-		if (errno == EAGAIN || errno == EWOULDBLOCK) return true;
-		else return false; 
-	}
+	if (bytes_read <= 0) return false;
 	_request.parse(buffer, bytes_read);
 	return true;
 }
@@ -60,12 +55,7 @@ bool ServerClient::writeResponse(void)
 	if (chunk.empty()) return (true);
 
 	ssize_t bytes_sent = send(_fd, chunk.c_str(), chunk.length(), 0);
-	if (bytes_sent <= 0)
-	{
-		if (bytes_sent < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
-			return true;
-		return false;
-	}
+	if (bytes_sent <= 0) return false;
 	_response.updateBytesSent(static_cast<std::size_t>(bytes_sent));
 	return true;
 }
