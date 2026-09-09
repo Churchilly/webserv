@@ -1,6 +1,5 @@
 CXX             = c++
-CXXFLAGS        = -Wall -Wextra -std=c++98 -I. -Icore -Ihttp -Iconfig -Iconfig/builder -Iconfig/directive -Iconfig/lexer -Iconfig/parser -Iutils/Converter -Iutils/Exception -Iutils/Logger -Iutils/Optional -Iutils/ScopeGuard
-# -Werror l8r
+CXXFLAGS        = -Wall -Wextra -Werror -std=c++98 -I. -Icore -Ihttp -Iconfig -Iconfig/builder -Iconfig/directive -Iconfig/lexer -Iconfig/parser -Iutils/Converter -Iutils/Exception -Iutils/Logger -Iutils/Optional -Iutils/ScopeGuard
 NAME            = webserv
 OBJDIR          = obj
 

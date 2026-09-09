@@ -1,7 +1,6 @@
 #ifndef OPTIONAL_HPP
 # define OPTIONAL_HPP
 
-// https://en.cppreference.com/cpp/utility/optional
 template <typename T>
 class Optional
 {

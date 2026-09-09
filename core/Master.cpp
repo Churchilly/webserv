@@ -15,7 +15,6 @@ Master::Master(const std::string& config_file)
 
 Master::~Master(void) {}
 
-// child
 void Master::runWorkerLoop(int worker_id)
 {
 	try
@@ -50,7 +49,6 @@ void Master::spawnWorkers(void)
         {
             std::cerr << "[Master] Fork failed!" << std::endl;
             forwardSignalToWorkers(SIGTERM);
-			// wait workers to down
 			int status;
     		std::cout << "[Master] Shutdown sequence initiated. Waiting for workers..." << std::endl;
 			while (waitpid(-1, &status, 0) > 0) {}
@@ -88,7 +86,7 @@ void Master::run(void)
 				runWorkerLoop(getpid());
 			else if (new_pid > 0)
 				_worker_pids.push_back(new_pid);
-			else // for this one im not sure test with low resource !!
+			else
 				std::cerr << "[Master] CRITICAL: Failed to spawn replacement worker! (System low on resources?)" << std::endl;
 		}
     }

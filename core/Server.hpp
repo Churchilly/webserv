@@ -11,8 +11,6 @@
 
 # define MAX_CONNECTIONS 4096
 # define CGI_TIMEOUT_SECONDS 60
-/*	How long a half-closed connection is given to send its FIN before we stop
-	waiting and close anyway. nginx's lingering_timeout is 5 s. */
 # define LINGERING_TIMEOUT_SECONDS 5
 
 class Server
@@ -50,12 +48,10 @@ public:
 	Server(const Config& config);
 	~Server(void);
     
-	// dont even thing to move this func's to contructor or destructor
-	int		initSockets(void); // initialize all sockets that server's workers will use 	
+	int		initSockets(void);	
 	void	initWorker(void);
 	void	up(void);
 	void	down(void);
-	// since we cant use exit() i added an exception 
 	class WorkerExitException : public std::exception
 	{
 		public:

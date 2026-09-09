@@ -13,7 +13,6 @@
 
 using HTTP::Request;
 
-// utils
 namespace
 {
 	static inline bool isListSyntaxHeader(const std::string& name)
@@ -35,7 +34,6 @@ namespace
 	}
 }
 
-// private
 std::vector< std::pair<std::string, std::string> >::iterator Request::findHeader(const std::string& key)
 {
 	for (std::vector< std::pair<std::string, std::string> >::iterator it = headers.begin(); it != headers.end(); ++it)
@@ -50,7 +48,6 @@ void	Request::openBodyFile(void)
 {
 	if (body_on_disk)
 		return;
-	// mkstemp clone
 	static unsigned int file_counter = 0;
 	std::stringstream ss;
 	bool file_created = false;
@@ -147,7 +144,7 @@ int	Request::readLine(std::string &line, std::size_t max_length)
 	{
 		std::size_t	available = it->data.size() - it->offset;
 		
-		if (curr_offset >= available) // jmp to next chunk
+		if (curr_offset >= available)
 		{
 			curr_offset -= available;
 			continue;
@@ -234,6 +231,7 @@ int	Request::parseRequestLine(void)
 	state = PARSE_HEADERS;
 	return 0;
 }
+
 // TODO: Delete the methods that doesnt implemented!!
 void	Request::validateMethod(void)
 {
@@ -354,15 +352,6 @@ void	Request::parseHeaderValue(const std::string& line, const std::string& name,
 	}
 }
 
-/*
-   A sender MUST NOT send a Content-Length header field in any message
-   that contains a Transfer-Encoding header field.
-
-   content-length -> SHOULD
-
-   A server that receives a request message with a transfer coding it
-   does not understand SHOULD respond with 501 (Not Implemented).
-*/
 HTTP::Request::ParseState Request::getNextState(void)
 {
 	std::vector< std::pair<std::string, std::string> >::const_iterator te = findHeader("transfer-encoding");
@@ -391,8 +380,6 @@ HTTP::Request::ParseState Request::getNextState(void)
 				throw HTTP::Exception(HTTP::StatusCodes::BAD_REQUEST);
 		}
 
-		/*	The cap is not known yet at this point; init() applies it to
-			body_expected. Only guard against a value that would wrap size_t. */
 		std::size_t content_length = 0;
 		for (std::size_t i = 0; i < len_str.length(); i++)
 		{
@@ -438,11 +425,7 @@ int	Request::parseBody(void)
 	state = DONE;
 	return 0;
 }
-// fucking chunkedBody standarts
-// -> https://datatracker.ietf.org/doc/html/rfc7230#section-3.3.3
-// fucking chunked have a lot of attacks
-// test this with the common attacks i try to cover cases but not sure if i cover all
-// https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/16-Testing_for_HTTP_Request_Smuggling
+
 int Request::parseChunkedBody(void)
 {
     while (true)
@@ -557,7 +540,6 @@ int Request::parseChunkedBody(void)
     }
 }
 
-// public
 Request::Request(void) : state(PARSE_REQUEST_LINE), input_size(0), header_search_offset(0), headers_total_size(0), header_count(0), max_body_size(-1), limit_ready(false)
 {
 	headers.reserve(HTTP::Limits::MAX_HEADER_COUNT);
@@ -587,8 +569,6 @@ void	Request::init(std::size_t max_body_size)
 {
 	this->max_body_size = max_body_size;
 	this->limit_ready = true;
-	/*	Content-Length came in with the headers, so an oversized body can be
-		refused before a single byte of it is read off the socket. */
 	if (this->body_expected > this->max_body_size)
 		throw HTTP::Exception(HTTP::StatusCodes::PAYLOAD_TOO_LARGE);
 }
@@ -600,7 +580,6 @@ bool	Request::needsBodyLimit(void) const
 
 void	Request::resume(void) { runParseLoop(); }
 
-// since no alloc in runtime use this after client connection ends
 void	Request::clear() 
 {
 	this->max_body_size = -1;
@@ -677,7 +656,6 @@ void	Request::runParseLoop(void)
 	}
 }
 
-// Getters
 const std::string& Request::getMethod(void) const { return method; }
 
 const std::string& Request::getUri(void) const { return uri; }

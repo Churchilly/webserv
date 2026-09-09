@@ -29,7 +29,7 @@ void ServerClient::resetKeepAlive()
 	_request.clear();
 	_response.clear();
 }
-// also init
+
 void ServerClient::reset(int new_fd, const std::vector<const ServerConfig*>* valid_configs)
 {
 	_lingering = false;
@@ -41,8 +41,6 @@ void ServerClient::reset(int new_fd, const std::vector<const ServerConfig*>* val
 	_response.clear(); 
 }
 
-// true -> OK
-// false -> kill the socket
 bool ServerClient::readData(void)
 {
 	char buffer[8192];
@@ -64,10 +62,6 @@ bool ServerClient::writeResponse(void)
 	return true;
 }
 
-/*	Half-close: the response is already in the kernel's send buffer, and this
-	puts a FIN behind it so the peer sees a complete message. The read side
-	stays open on purpose -- closing it now is what sends an RST and destroys
-	the response the peer has not read yet. */
 void ServerClient::startLingering(void)
 {
 	if (_fd == -1)
@@ -84,15 +78,6 @@ bool ServerClient::lingerExpired(long timeout_seconds) const
 	return (static_cast<long>(time(NULL)) - _last_activity_time) >= timeout_seconds;
 }
 
-/*	One recv per readiness event, straight into the bin. The bytes are the tail
-	of a request already answered (a body cut short by 413, say), so parsing
-	them would only throw again.
-
-	Returns true once the peer's FIN has been read, which is the only point at
-	which close() is guaranteed not to produce an RST. A negative return is not
-	distinguishable from "would block" without errno, so it simply leaves the
-	client lingering; the deadline in Server::checkLingeringTimeouts is what
-	bounds the wait. */
 bool ServerClient::drainAndDiscard(void)
 {
 	char	scratch[8192];

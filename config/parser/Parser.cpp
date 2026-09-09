@@ -44,7 +44,6 @@ void	Parser::parseArguments(const DirectiveSchema& schema, Directive* directive,
 	}
 }
 
-
 Directive*	Parser::parseSimpleDirective() {
 	const Token& token = _tokenizer.next();
 	const DirectiveSchema& schema = lookupSchema(token);
@@ -103,11 +102,6 @@ Directive*	Parser::parseBlockDirective() {
 	return directive.release();
 }
 
-
-/*	root      = directive+
-	directive = WORD arg* ( ";" | "{" directive* "}" )
-	arg       = WORD | STRING
-*/
 Directive*	Parser::parseRootDirective() {
 	ScopeGuard<Directive*>	root(new Directive(Directive::ROOT, Directive::Root, 0));
 

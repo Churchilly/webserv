@@ -16,12 +16,6 @@
 
 namespace
 {
-	/*	std::string::clear() keeps the capacity it grew to, and pooled clients are
-		never destroyed, so without this a connection that once handled a large
-		body would hold that memory for the lifetime of the worker. Swapping in a
-		fresh string is the C++98 way to hand the pages back. Small buffers keep
-		their capacity on purpose: re-allocating those every request would cost
-		more than it saves. */
 	const std::size_t	KEEP_CAPACITY_BYTES = 64 * 1024;
 
 	void	releaseBuffer(std::string& buffer)
@@ -32,21 +26,17 @@ namespace
 			buffer.clear();
 	}
 
-	/*	Sized to the pipe buffer: a bigger read would only sit in our stack
-		waiting for the child to drain the pipe. */
 	const std::size_t	CGI_STREAM_CHUNK = 65536;
 
-	/*	How much of _body is copied into the send buffer at a time. */
 	const std::size_t	SEND_CHUNK = 65536;
 }
 
 
 using HTTP::Response;
-//private
+
 Response::Response(const Response &other) : _request(other._request) {}
 Response& Response::operator=(const Response &other) { (void)other; return *this; }
 
-//helpers
 std::string	Response::translateURI(const std::string& uri, const RouteConfig* route)
 {
 	if (uri.find("..") != std::string::npos)
@@ -67,6 +57,7 @@ std::string	Response::translateURI(const std::string& uri, const RouteConfig* ro
 	}
 	return std::string("./html") + uri;
 }
+
 std::string	Response::extractExtension(const std::string& path)
 {
 	std::size_t dot_pos = path.find_last_of('.');
@@ -119,7 +110,6 @@ void	Response::handleTrace(void)
 }
 
 namespace {
-	// MIME for content type
 	const char* mimeTypeFor(const std::string& extension)
 	{
 		if (extension == ".html" || extension == ".htm") return "text/html";
@@ -132,7 +122,7 @@ namespace {
 		if (extension == ".gif") return "image/gif";
 		if (extension == ".ico") return "image/x-icon";
 		if (extension == ".pdf") return "application/pdf";
-		else return "application/octet-stream"; // unknown
+		else return "application/octet-stream";
 	}
 
 	bool isScriptExtension(const std::string& extension)
@@ -142,9 +132,6 @@ namespace {
 			|| extension == ".asp" || extension == ".aspx" || extension == ".jsp";
 	}
 
-	/*	Blocking write to a regular file: absorbs a short write and reports a
-		real failure instead of silently truncating. A zero return ends the loop
-		too, so a stalled fd cannot spin here forever. */
 	bool writeAll(int fd, const char *data, std::size_t size)
 	{
 		std::size_t written = 0;
@@ -159,11 +146,6 @@ namespace {
 	}
 }
 
-/*	Copies the request body into the upload destination. Both ends are regular
-	files -- the spill file and the target -- so this stays a straight blocking
-	copy; there is nothing useful for poll to report on a regular fd. What it
-	must not do is discard the results: every write here used to go unchecked,
-	so a full disk truncated the upload and the client still got 201 Created. */
 void	Response::writeBodyTo(int fd)
 {
 	if (this->_request->isBodyOnDisk())
@@ -199,16 +181,6 @@ void	Response::writeBodyTo(int fd)
 	}
 }
 
-/*	_cgi_body_buffer doubles as the staging area for the streamed case: it holds
-	one chunk of the spill file at a time, so it never exceeds CGI_STREAM_CHUNK.
-	A body small enough to have stayed in memory has no file behind it and simply
-	sits in the same buffer whole. Returns true once the child has the lot.
-
-	Exactly one write per call: this used to loop until a write failed, so every
-	write after the first was unpolled and the loop used the failure itself as
-	its exit condition. Now it writes what the one EPOLLOUT it was handed says
-	it may, and returns to the event loop. epoll is level-triggered here, so an
-	unfinished body simply wakes us again. */
 bool	Response::writeCgiBody(int fd)
 {
 	if (this->_cgi_body_sent >= this->_cgi_body_buffer.length())
@@ -229,16 +201,11 @@ bool	Response::writeCgiBody(int fd)
 
 	ssize_t written = write(fd, this->_cgi_body_buffer.data() + this->_cgi_body_sent,
 			this->_cgi_body_buffer.length() - this->_cgi_body_sent);
-	/*	The pipe is full, or the child is gone. Either way we stop and wait
-		for the next EPOLLOUT; a child that never drains is caught by the CGI
-		timeout rather than by inspecting errno here. */
 	if (written <= 0)
 		return false;
 	this->touchCgiActivity();
 	this->_cgi_body_sent += static_cast<std::size_t>(written);
 
-	/*	An in-memory body has no file behind it, so a buffer drained to the end
-		is the whole body: say so now rather than burning another wakeup on it. */
 	if (this->_cgi_body_sent >= this->_cgi_body_buffer.length()
 		&& this->_cgi_body_fd == -1)
 		return true;
@@ -359,10 +326,6 @@ void	Response::serveAutoindex(const std::string& path, const std::string& uri)
 	this->_state = RESPONSE_READY;
 }
 
-// addcgi
-
-
-//public
 Response::Response()
     : _request(NULL), _config(NULL), _status_code(200), _keep_alive(true),
       _state(RESPONSE_INIT), _body_sent(0), _file_fd(-1), _file_size(0), _bytes_sent(0),
@@ -407,9 +370,6 @@ void	Response::init(const Request *req, const ServerConfig *conf)
 void	Response::clear()
 {
 	closeCgiBodyFd();
-	/*	Last line of defence. A connection torn down mid-CGI must not leave the
-		child behind: this object goes straight back into the client pool, so
-		nobody would ever wait on that pid again. */
 	if (_cgi_pid != -1)
 	{
 		kill(_cgi_pid, SIGKILL);
@@ -504,10 +464,6 @@ void	Response::handleCgi(const std::string& path, const std::string& interpreter
 	else
 		this->_cgi_script_path = path;
 
-	/*	Hold the spill file open and feed it to the child a chunk at a time.
-		Reading it back into memory here undid the whole point of spilling: with
-		several large uploads in flight a worker carried every one of them in its
-		heap at once, on top of the copy already on disk. */
 	if (this->_request->isBodyOnDisk())
 	{
 		this->_cgi_body_fd = open(this->_request->getBodyFilePath().c_str(), O_RDONLY);
@@ -552,8 +508,6 @@ void Response::process()
 	}
 	if (_request->getMethod() != "GET")
 	{
-		/*	The parser already enforced this cap while reading; this is the
-			backstop for a body that reached us another way. */
 		std::size_t payload_size = 0;
 		struct ::stat st;
 		if (_request->isBodyOnDisk())
@@ -594,14 +548,8 @@ void Response::process()
 		}
 	}
 
-	/*	A script addressed directly has no trailing segments, so RFC 3875 would
-		leave PATH_INFO empty. cgi_tester refuses to run without it ("PATH_INFO
-		not found") and checks it against the request path, so hand it that.
-		The path-info form above keeps the RFC meaning: only the extra segments. */
 	if (cgi.has() && this->_path_info.empty())
 		this->_path_info = uri;
-	// when method is POST code shouldnt throw 404 bcs of non existing files
-	// l8r
 	if (this->_request->getMethod() == "POST" && !cgi.has())
 	{
 		touchSession();
@@ -609,10 +557,6 @@ void Response::process()
 		return ;
 	}
 
-	/*	A matched cgi_pass owns the request: the interpreter is what runs, so the
-		script file itself need not exist. nginx hands a mapped extension to its
-		backend the same way. The static resolution below is only for requests
-		that no handler claimed. */
 	if (cgi.has())
 	{
 		touchSession();
@@ -647,8 +591,6 @@ void Response::process()
 
 	touchSession();
 
-	// if cgi options arent written just give the source code like nginx XD
-	// no exception
 	if (isScriptExtension(extension))
 		throw HTTP::Exception(HTTP::StatusCodes::FORBIDDEN);
 	if (_request->getMethod() == "GET")
@@ -657,21 +599,13 @@ void Response::process()
 		handlePost(path, route);
 	else if (_request->getMethod() == "DELETE")
 		handleDelete(path);
-
 }
-
-
 
 const std::string& Response::getNextChunk()
 {
 	if (!_response_buffer.empty())
 		return _response_buffer;
 
-	/*	The body is handed out a slice at a time instead of being concatenated
-		onto the header buffer. Appending it cost a full copy of the body, and
-		then updateBytesSent() erase()d from the front of that copy on every
-		send -- quadratic in the size of the body. A 100 MB CGI response now
-		exists once, in _body, and is read out of it in place. */
 	if (_body_sent < _body.length())
 	{
 		std::size_t remaining = _body.length() - _body_sent;
@@ -767,7 +701,6 @@ void Response::buildErrorResponse(int code)
 
 	if (!custom_page_loaded)
 	{
-		//default errpage like nginx
 		std::stringstream ss;
 		ss << HTTP::DefaultPages::HEADER
 			<< code << HTTP::Status::getReason(code)
@@ -804,7 +737,6 @@ void	Response::closeCgiBodyFd()
 	}
 }
 
-/*	Every byte that moves in either direction pushes the CGI deadline out. */
 void	Response::touchCgiActivity()
 {
 	this->_cgi_last_activity = time(NULL);
@@ -834,7 +766,6 @@ namespace {
 		vec.push_back(strdup(ss.str().c_str()));
 	}
 
-	// we might use this in other funcitons also. handleTrace f.e.
 	std::size_t getBodyLength(const HTTP::Request* req)
 	{
 		if (req->isBodyOnDisk())
@@ -910,7 +841,6 @@ char**	Response::makeEnv() {
 	return envp;
 }
 
-// turns out i need this func
 char** Response::makeArg()
 {
 	char **argv = new char*[3];
@@ -979,13 +909,6 @@ int Response::buildCgi()
 	return 0;
 }
 
-/*	An idle timeout, not a deadline. Stamped at fork and refreshed by every
-	successful read or write, so it measures how long the child has been silent.
-	Measuring total run time instead killed CGIs that were streaming a large
-	body perfectly well -- the tester's 20 concurrent 100 MB POSTs took longer
-	than the 10 s budget and every one of them came back 504. After stdout hits
-	EOF there is no I/O left to stamp, which is deliberate: a child that will
-	not exit is then killed 10 s after it stopped talking. */
 bool	Response::isCgiTimedOut(int timeout_seconds) const
 {
 	if (this->_cgi_pid == -1)
@@ -1007,18 +930,11 @@ void	Response::abortCgi()
 	this->buildErrorResponse(HTTP::StatusCodes::GATEWAY_TIMEOUT);
 }
 
-/*	Returns false while the child still has to be reaped; the caller leaves the
-	response parked and the event loop calls back. */
 bool Response::finishCgi()
 {
 	int		status;
 	pid_t	reaped = waitpid(this->_cgi_pid, &status, WNOHANG);
 
-	/*	stdout hit EOF, but the child has not necessarily been scheduled to exit
-		yet. Waiting for it here would stall every other connection this worker
-		owns, so park the response instead. That retry is also what stops the
-		child from lingering as a zombie -- the old one-shot WNOHANG simply
-		dropped the pid when it lost this race, and nothing ever waited again. */
 	if (reaped == 0)
 	{
 		this->_state = RESPONSE_CGI_REAPING;
@@ -1028,8 +944,6 @@ bool Response::finishCgi()
 	this->_cgi_pid = -1;
 	if (reaped > 0 && (!WIFEXITED(status) || WEXITSTATUS(status) != 0))
 	{
-		/*	This 500 is built, not thrown, so the event loop never sees it and it
-			used to leave no trace at all. Say why the child failed. */
 		std::stringstream ss_cgi;
 		ss_cgi << "CGI " << this->_cgi_script_path << " failed: ";
 		if (WIFSIGNALED(status))
@@ -1041,7 +955,6 @@ bool Response::finishCgi()
 		return true;
 	}
 
-	// ill accept the first one i see then
 	std::size_t sep_crlf = this->_cgi_output_buffer.find("\r\n\r\n");
 	std::size_t sep_lf = this->_cgi_output_buffer.find("\n\n");
 	std::size_t sep = sep_crlf;
@@ -1060,13 +973,6 @@ bool Response::finishCgi()
 
 	std::string cgi_headers;
 
-	/*	The child's output used to exist four times over at this point: the raw
-		buffer, the substr into cgi_body, the copy into _body, and the append
-		into _response_buffer -- 400 MB of live heap for a 100 MB response, and
-		the memory pressure that created was a large part of why the server
-		missed its own CGI deadline. erase() shuffles the bytes down in place,
-		swap() is a pointer exchange, and getNextChunk() reads out of _body
-		rather than copying it, so the body now exists exactly once. */
 	if (sep != std::string::npos)
 	{
 		cgi_headers = this->_cgi_output_buffer.substr(0, sep);

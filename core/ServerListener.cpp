@@ -64,7 +64,6 @@ int ServerListener::acceptConnection(struct sockaddr_in* client_addr, socklen_t*
 	return client_fd;
 }
 
-
 int ServerListener::getFd(void) const { return _fd; }
 std::string	ServerListener::getHost(void) const { return _ip; }
 int	ServerListener::getPort(void) const { return _port; }

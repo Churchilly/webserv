@@ -38,15 +38,9 @@ namespace HTTP
 		static std::map<int, std::string>	_statuses;
 		static void initStatuses();
 	public:
-		// returns the reason string based on status - o(1)
 		static std::string	getReason(int code);
 	};
 
-	// Thrown by the parser on any HTTP protocol violation.
-	// Carries the status code so the event loop can send the right error response.
-	//
-	// Usage:   throw HTTP::Exception(StatusCodes::BAD_REQUEST, "missing method");
-	// Catch:   catch (const HTTP::Exception& e) { sendError(e.getCode()); }
 	class Exception : public std::exception
 	{
 	private:

@@ -1,5 +1,7 @@
 #include "Signal.hpp"
 #include "Logger.hpp"
+#include <iostream>
+
 volatile sig_atomic_t Signal::shutdown = 0;
 
 void Signal::handlerWorker(int sig)
@@ -38,6 +40,5 @@ void Signal::initMaster(void)
 	std::signal(SIGUSR1, handlerMaster);
 	std::signal(SIGPIPE, SIG_IGN);
 }
-
 
 bool Signal::checkShutdown(void) { return shutdown != 0; }

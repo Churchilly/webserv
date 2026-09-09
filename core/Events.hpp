@@ -9,7 +9,7 @@ enum SocketType {
 
 struct EventContext {
     SocketType type;
-    void*      instance; // cast ServerListener*-ServerClient* according to type
+    void*      instance;
 };
 
 #endif

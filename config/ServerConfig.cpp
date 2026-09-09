@@ -36,7 +36,7 @@ Optional<std::string> ServerConfig::findErrorPage(int status) const {
 	std::map<int, std::string>::const_iterator it = _errorPages.find(status);
 	return (it == _errorPages.end()) ? Optional<std::string>() : Optional<std::string>(it->second);
 }
-#include <iostream>
+
 const RouteConfig* ServerConfig::matchRoute(const std::string& uri) const 
 {
 	const RouteConfig* best_match = NULL;

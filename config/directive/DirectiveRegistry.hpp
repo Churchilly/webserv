@@ -6,7 +6,6 @@
 # include "../parser/Directive.hpp"
 # include "DirectiveSchema.hpp"
 
-/* https://www.d.umn.edu/~gshute/softeng/table-driven.html */
 class DirectiveRegistry
 {
 	private:

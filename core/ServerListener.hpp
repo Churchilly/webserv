@@ -26,7 +26,6 @@ public:
 	void    setupSocket(void);
 	int     acceptConnection(struct sockaddr_in* client_addr, socklen_t* client_len) const;
 
-	// Getter
 	int	getFd(void) const;
 	std::string	getHost(void) const;
 	int	getPort(void) const;

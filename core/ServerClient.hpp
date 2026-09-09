@@ -17,11 +17,7 @@ private:
 	HTTP::Response			_response;
 	const std::vector<const ServerConfig*>*	_port_configs;
 	const ServerConfig*		_active_config;
-	/*	Deadline for the lingering close below; unused otherwise. */
 	long				_last_activity_time;
-	/*	Set once the final byte of a Connection: close response is out and the
-		socket has been half-closed. The client then exists only to swallow
-		whatever the peer is still sending -- see drainAndDiscard(). */
 	bool				_lingering;
 	EventContext		_context;
 	EventContext		_cgi_context;
@@ -35,8 +31,8 @@ public:
 	void	reset(int new_fd, const std::vector<const ServerConfig*>* valid_configs);
 	void	resetKeepAlive();
 
-	bool	readData(void);   // calls recv()
-	bool	writeResponse(void); // calls send()
+	bool	readData(void);
+	bool	writeResponse(void);
 	void	assignActiveConfig();
 
 	void	startLingering(void);

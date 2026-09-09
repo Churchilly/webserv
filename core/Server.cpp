@@ -12,7 +12,6 @@
 #include <fcntl.h>
 #include <sstream>
 
-
 Server::Server(const Config& config) : _config(config), _epoll_fd(-1) {}
 Server::~Server(void) { down(); }
 
@@ -91,7 +90,6 @@ void Server::initWorker()
     _epoll_fd = epoll_create1(EPOLL_CLOEXEC);
     if (_epoll_fd == -1)
         throw std::runtime_error("Worker epoll_create failed");
-	// MAX CONNECTIONS MUST USE HERE BUT NEED TO TALK ABOUT WHERE DO WE GET IT
     _free_clients.reserve(4096);
     for (int i = 0; i < 4096; ++i)
         _free_clients.push_back(new ServerClient());
@@ -114,7 +112,7 @@ void Server::up()
 			if (errno == EINTR)
 				continue;
 			else
-				throw std::runtime_error("epoll_wait failed"); // this kills the worker
+				throw std::runtime_error("epoll_wait failed");
         }
         for (int i = 0; i < n; i++)
         {
@@ -128,9 +126,6 @@ void Server::up()
             else if (ctx->type == SOCKET_CLIENT)
             {
 				ServerClient* client = static_cast<ServerClient*>(ctx->instance);
-				/*	A lingering client has already been answered. It neither
-					parses nor writes again -- it only swallows the peer's
-					leftovers until the FIN arrives. */
 				if (client->isLingering())
 				{
 					handleLingeringClient(client, events[i].events);
@@ -142,19 +137,12 @@ void Server::up()
 					    handleClientRead(client);
 					if (events[i].events & EPOLLOUT)
 					    handleClientWrite(client);
-					/*	handleClientWrite() may just have put this client into a
-						lingering close. A peer that half-closed while we were
-						still writing sets EPOLLRDHUP in the very same event, and
-						tearing the socket down here would be the abrupt close
-						the linger exists to avoid -- so leave it to the lingering
-						path, which the next wakeup will re-enter. */
 					if ((events[i].events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP))
 						&& !client->isLingering())
 					    disconnectClient(client);
 				}
 				catch(const HTTP::Exception& e)
 				{
-					// Logger::warn("HTTP error: " + e.getCode() + std::string(" ") + e.what());
 					std::stringstream ss;
 					ss << "HTTP error: " << e.getCode() << " " << e.what();
 					Logger::warn(ss.str());
@@ -212,9 +200,6 @@ void Server::cleanupCgi(ServerClient* client)
 	response.abortCgi();
 }
 
-/*	Picks up responses whose CGI closed stdout before the child was reapable.
-	Without this pass those children stay <defunct> for the life of the worker,
-	and a non-zero CGI exit is never noticed. */
 void Server::reapCgiChildren()
 {
 	for (std::map<int, ServerClient*>::iterator it = _clients.begin(); it != _clients.end(); ++it)
@@ -313,9 +298,6 @@ void Server::handleClientRead(ServerClient* client)
 		return;
 	}
 
-	/*	Headers are in but the body has not been touched yet: resolve the server
-		and route now so the effective cap is installed before the body is
-		buffered, then let the parser consume what is already in hand. */
 	if (client->getRequest().needsBodyLimit())
 	{
 		client->assignActiveConfig();
@@ -362,17 +344,6 @@ void Server::handleClientWrite(ServerClient* client)
 	}
 }
 
-/*	close() on a socket whose receive queue still holds unread bytes makes Linux
-	answer with an RST, and an RST throws away whatever we had already written
-	into the peer's receive buffer -- so a response that was generated and sent
-	perfectly well never reaches the client. That is exactly the shape of a 413:
-	Request::parse throws the moment it decodes an over-limit chunk header, while
-	the client is still writing the rest of the body it has no idea we rejected.
-
-	So instead of closing, half-close and let the tail of the request drain. The
-	FIN carries the finished response; the read side stays open until the peer
-	answers with its own FIN (or LINGERING_TIMEOUT_SECONDS passes), and only then
-	is the fd closed. This is nginx's lingering_close, for the same reason. */
 void Server::startLingeringClose(ServerClient* client)
 {
 	if (!client || client->getFd() == -1)
@@ -385,8 +356,6 @@ void Server::startLingeringClose(ServerClient* client)
 
 void Server::handleLingeringClient(ServerClient* client, uint32_t revents)
 {
-	/*	A dead socket has nothing left to preserve, so stop paying for it. This
-		reads an epoll flag, not errno. */
 	if (revents & EPOLLERR)
 	{
 		disconnectClient(client);
@@ -399,8 +368,6 @@ void Server::handleLingeringClient(ServerClient* client, uint32_t revents)
 	}
 }
 
-/*	The safety valve: a peer that takes the response and then never sends a FIN
-	would otherwise hold its slot in the client pool for good. */
 void Server::checkLingeringTimeouts(void)
 {
 	std::vector<ServerClient*> expired;
@@ -410,8 +377,6 @@ void Server::checkLingeringTimeouts(void)
 		if (it->second->isLingering() && it->second->lingerExpired(LINGERING_TIMEOUT_SECONDS))
 			expired.push_back(it->second);
 	}
-	/*	disconnectClient() erases from _clients, so it cannot run under that
-		iterator. */
 	for (std::size_t i = 0; i < expired.size(); ++i)
 		disconnectClient(expired[i]);
 }

@@ -13,7 +13,6 @@ class DeleteArray { public: void operator()(T ptr) { delete[] ptr; }};
 template <typename T, typename Deleter = DeleteSingle<T> >
 class ScopeGuard;
 
-/* resource: https://web-archive.notion.site/generic-programming-exception-safe-code-clean-361ca004d8bc805c8d0cdfcb007e8db7 */
 template <typename T, typename Deleter>
 class ScopeGuard<T*, Deleter>
 {

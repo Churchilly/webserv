@@ -36,9 +36,6 @@ class ServerConfig
 		Optional<std::string>						findErrorPage(int status) const;
 		const RouteConfig							*matchRoute(const std::string& uri) const;
 
-		/*	Effective body cap for a request: the route's own value when it sets
-			one, otherwise the server-wide value. Single source of the fallback
-			rule, so the parser and the response path cannot disagree. */
 		std::size_t									resolveMaxBodySize(const RouteConfig* route) const;
 		std::size_t									resolveMaxBodySize(const std::string& uri) const;
 

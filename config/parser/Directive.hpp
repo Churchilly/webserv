@@ -5,9 +5,6 @@
 # include <string>
 # include <vector>
 
-/*	AST node produced by the Parser. Structural rules (arg counts,
-	allowed/required children) are enforced at parse time against the
-	DirectiveSchema, so the node only carries what later stages consume. */
 class Directive
 {
 	public:

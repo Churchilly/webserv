@@ -2,29 +2,12 @@
 # define SIGNAL_HPP
 
 # include <csignal>
-/*
-TERM, INT	fast shutdown -> not like shell it still closes the sockets (its just fast not fastest XD)
-QUIT	graceful shutdown
-HUP	changing configuration, keeping up with a changed time zone 
-(only for FreeBSD and Linux), starting new worker processes with a 
-new configuration, graceful shutdown of old worker processes -> think about it its hard to make
--> when change port need to change new sockets port and not kill old ones instead 
-work still until clients quit.
--> since we dont have any worker we could just pass this
-USR1	re-opening log files
-USR2	upgrading an executable file
-WINCH	graceful shutdown of worker processes -> cant since we cant havnt any worker [fork]
-
-what i do:
-handling TERM INT AND QUIT for shutdown (clean)
-i dont know 
-*/
 # include "Master.hpp"
 
 class Signal
 {
 private:
-	static volatile sig_atomic_t	shutdown; // term, int
+	static volatile sig_atomic_t	shutdown;
 
 	Signal(void);
 	Signal(const Signal &);
@@ -37,7 +20,6 @@ public:
 	static void initWorker();
 	static void initMaster();
 
-	// checkers-getters
 	static bool	checkShutdown();
 };
 

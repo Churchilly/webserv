@@ -27,7 +27,7 @@ namespace HTTP
 			RESPONSE_CGI_BUILDING,
 			RESPONSE_CGI_REAPING,
 			RESPONSE_READY,
-			RESPONSE_SENDING, // this is for big things
+			RESPONSE_SENDING,
 			RESPONSE_DONE
 		};
 		const Request						*_request;
@@ -40,7 +40,7 @@ namespace HTTP
 		std::string							_body;
 		std::size_t							_body_sent;
 	
-		int									_file_fd; // if file_fd = -1 look _body for data if it have an fd look here for data to send
+		int									_file_fd;
 		std::size_t							_file_size;
 		std::size_t							_bytes_sent;
 		std::string							_response_buffer;
@@ -65,7 +65,7 @@ namespace HTTP
 		void	buildHeaders();
 		Response(const Response &other);
 		Response	&operator=(const Response &other);
-		// process helpers
+
 		std::string	translateURI(const std::string& uri, const RouteConfig* route);
 		std::string	extractExtension(const std::string& path);
 		void		handleTrace(void);
@@ -76,7 +76,6 @@ namespace HTTP
 		void		handleCgi(const std::string& path, const std::string& interpreter);
 		void		writeBodyTo(int fd);
 		void		touchSession();
-		// add cgi here dont need another class ithink
 
 		char**	makeEnv();
 		char**	makeArg();
@@ -87,7 +86,6 @@ namespace HTTP
 	public:
 		Response();
 		~Response();
-		// for performance i use init method instead of initing in constructor
 		void		init(const Request *req, const ServerConfig *conf);
 		void		clear();
 

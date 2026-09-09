@@ -1,7 +1,6 @@
 #ifndef PARSER_HPP
 #define PARSER_HPP
 
-
 # include <istream>
 # include "../lexer/Tokenizer.hpp"
 # include "Directive.hpp"

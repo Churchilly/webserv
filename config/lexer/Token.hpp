@@ -4,7 +4,6 @@
 # include <string>
 # include <cstddef>
 
-
 class Token
 {
 	public:

@@ -17,7 +17,6 @@ void Logger::init(const std::string& access_file, const std::string& error_file)
 	reopen();
 }
 
-// for SIGUSR1 or first opening
 void Logger::reopen(void)
 {
 	if (_access_stream.is_open())

@@ -91,15 +91,11 @@ Token	Tokenizer::lexSpecial(const std::string& line, std::size_t& index) {
 	return Token("", type, _lineNum);
 }
 
-/*	
-	If no characters were extracted for whatever reason (not even the discarded delimiter), getline sets failbit and returns.
-	https://en.cppreference.com/cpp/string/basic_string/getline
-*/
 bool 	Tokenizer::tokenize() {
 	std::string	line;
 	
 	_lineNum++;
-	if (std::getline(_in, line)) { /*boolean evaluation using the void* conversion*/
+	if (std::getline(_in, line)) {
 		tokenizeLine(line);
 		return true;
 	}

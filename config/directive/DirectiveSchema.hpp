@@ -4,10 +4,6 @@
 # include <cstddef>
 # include "../parser/Directive.hpp"
 
-/* 	What is Schema?
-	A schema is the blueprint or structure that defines how data is organized and stored in a database. 
-	It outlines the tables, fields, relationships, views, indexes, and other elements within the database.
-*/
 struct DirectiveSchema
 {
 	Directive::Type		type;
