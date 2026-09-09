@@ -232,14 +232,11 @@ int	Request::parseRequestLine(void)
 	return 0;
 }
 
-// TODO: Delete the methods that doesnt implemented!!
 void	Request::validateMethod(void)
 {
 	if (method == "GET" || method == "POST" || method == "DELETE")
 		return;
-	if (method == "PUT")
-		return;
-	if (method == "OPTIONS" || method == "TRACE")
+	if (method == "TRACE")
 		return;
 	throw HTTP::Exception(HTTP::StatusCodes::METHOD_NOT_ALLOWED);
 }

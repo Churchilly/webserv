@@ -49,6 +49,11 @@ std::string Session::createId(void)
 	return id;
 }
 
+bool Session::isValid(const std::string &id)
+{
+	return _issued_ids.find(id) != _issued_ids.end();
+}
+
 int Session::touch(const std::string &id)
 {
 	std::map<std::string, int>::iterator it = _visit_counts.find(id);
@@ -57,6 +62,7 @@ int Session::touch(const std::string &id)
 		_visit_counts[id] = 1;
 		return 1;
 	}
-	++it->second;
+	if (it->second < MAX_VISIT_COUNT)
+		++it->second;
 	return it->second;
 }

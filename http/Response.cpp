@@ -442,7 +442,7 @@ void Response::buildHeaders()
 void Response::touchSession()
 {
 	std::string session_id = _request->getCookie("session_id");
-	if (session_id.empty())
+	if (session_id.empty() || !Session::isValid(session_id))
 	{
 		session_id = Session::createId();
 		this->_headers["Set-Cookie"] = "session_id=" + session_id;

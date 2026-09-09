@@ -8,8 +8,11 @@
 class Session
 {
 	public:
+		static const int MAX_VISIT_COUNT = 1000000;
+
 		static std::string createId(void);
 		static int touch(const std::string &id);
+		static bool isValid(const std::string &id);
 
 	private:
 		static std::set<std::string> _issued_ids;
